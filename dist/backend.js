@@ -186,9 +186,10 @@ spindle.onFrontendMessage(async (payload, userId) => {
   if (payload.type === 'draw') {
     try {
       if (!spindle.imageGen || typeof spindle.imageGen.generateNative !== 'function') throw new Error('이 루미버스 버전은 확장에서 그림 그리기를 지원하지 않아요.');
-      const active = await spindle.chats.getActive();
-      if (!active || !active.id) throw new Error('열려 있는 채팅을 찾지 못했어요.');
-      const res = await spindle.imageGen.generateNative({ chat_id: active.id, promptMode: 'scene', includeDataUrl: false, userId });
+      let chatId = typeof payload.chatId === 'string' && payload.chatId ? payload.chatId : null;
+      if (!chatId) { const active = await spindle.chats.getActive(userId); chatId = active && active.id; }
+      if (!chatId) throw new Error('열려 있는 채팅을 찾지 못했어요.');
+      const res = await spindle.imageGen.generateNative({ chat_id: chatId, promptMode: 'scene', includeDataUrl: false, userId });
       if (!res || !res.generated) throw new Error(res && res.reason ? '그리지 못했어요: ' + res.reason : '그리지 못했어요.');
       spindle.sendToFrontend({ type: 'drawn', url: res.mediaUrl || res.imageUrl, prompt: res.prompt }, userId);
     } catch (err) {
@@ -202,7 +203,7 @@ spindle.onFrontendMessage(async (payload, userId) => {
     applyTheme(userId);
     let chatId = payload.chatId;
     if (!chatId) {
-      try { const active = await spindle.chats.getActive(); chatId = active && active.id; } catch (e) { chatId = null; }
+      try { const active = await spindle.chats.getActive(userId); chatId = active && active.id; } catch (e) { chatId = null; }
     }
     sendReceipts(chatId, userId);
   }

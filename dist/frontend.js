@@ -485,7 +485,8 @@ export function setup(ctx) {
     confirmThen(null, '지금 장면을 그릴까요?', '루미버스에 연결한 그림 모델(NovelAI 등)로 그려요. Anlas 같은 그림 이용료가 쓰일 수 있어요.', '그리기', () => {
       drawing = true;
       drawSheet('<div class="pr-drawing">그리는 중… 창을 닫아도 계속 그려요</div>');
-      ctx.sendToBackend({ type: 'draw' });
+      const m = (location.pathname || '').match(/\/chat\/([^/?#]+)/);
+      ctx.sendToBackend({ type: 'draw', chatId: m ? decodeURIComponent(m[1]) : null });
     }, true);
   }
   // ── Entry splash: waves rise and fade, once per app launch. Tap to skip. ──
@@ -893,7 +894,8 @@ export function setup(ctx) {
     }
   }
 
-  ctx.sendToBackend({ type: 'need_receipts' });
+  const cm = (location.pathname || '').match(/\/chat\/([^/?#]+)/);
+  ctx.sendToBackend({ type: 'need_receipts', chatId: cm ? decodeURIComponent(cm[1]) : undefined });
   queueScan();
 
   return () => {
