@@ -33,18 +33,32 @@ const STYLE = `
 .pr-sheet{max-height:80vh;overflow-y:auto;background:#152338;color:#E6EBF3;border-radius:24px 24px 0 0;
   padding:10px 18px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;
   font:400 16px/1.5 system-ui,-apple-system,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums;max-width:560px;width:100%;margin:0 auto;box-sizing:border-box}
-.pr-handle{width:40px;height:4px;border-radius:2px;background:#304D9C;margin:0 auto 6px}
-.pr-head{display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px}
-.pr-head b{font-size:18px}.pr-head span{font-size:15px;color:#B9C5D6}
-.pr-card{background:#1C2D46;border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
-.pr-muted{color:#9AA9BC;font-size:15px}
-.pr-big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.pr-big b{font-size:34px;letter-spacing:-.5px}
-.pr-big s{font-size:17px;color:#7E8EA4}
-.pr-row{display:flex;justify-content:space-between;align-items:baseline;font-size:16px}
-.pr-row b{font-size:19px}
-.pr-row .k{color:#C9D2DE}
-.pr-note{font-size:14px;line-height:1.6;color:#9AA9BC;padding:0 4px}
+.pr-handle{width:40px;height:4px;border-radius:2px;background:#2A3F63;margin:0 auto 10px}
+.pr-top{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 2px}
+.pr-title{font-size:14px;letter-spacing:.2em;color:#899AAF}
+.pr-model{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:6px 12px;border-radius:999px;background:#1C2D46;font-size:14px;color:#B9C5D6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-model i{font-style:normal;color:#899AAF}
+.pr-amount{display:flex;align-items:baseline;justify-content:center;gap:4px;margin:8px 0 0;font-family:'Noto Serif KR',serif;color:#E6EBF3}
+.pr-amount b{font-size:46px;font-weight:600;letter-spacing:-1px;line-height:1.1}
+.pr-amount span{font-size:20px;color:#B9C5D6}
+.pr-full{text-align:center;font-size:14px;color:#899AAF}.pr-full s{color:#899AAF}
+.pr-meter{display:flex;flex-direction:column;gap:8px;padding:16px 20px;background:#1C2D46;border-radius:18px}
+.pr-meter-h{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:#B9C5D6}
+.pr-meter-h b{color:#E6EBF3;font-weight:600}
+.pr-track{display:flex;height:8px;border-radius:4px;background:#0F1A2B;overflow:hidden}
+.pr-track em{display:block;height:100%;background:#304D9C}
+.pr-track em.s{background:#B9C5D6}
+.pr-legend{display:flex;justify-content:space-between;font-size:13px;color:#899AAF}
+.pr-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:#304D9C;vertical-align:0}
+.pr-legend i.s{background:#B9C5D6}
+.pr-card{background:#1C2D46;border-radius:18px;padding:6px 20px;display:flex;flex-direction:column}
+.pr-row{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;font-size:16px;color:#E6EBF3}
+.pr-row b{font-size:18px;font-weight:600}
+.pr-row.sub{padding:0 0 12px 14px;font-size:14px;color:#899AAF}
+.pr-gap{height:1px;background:#22365A;margin:2px 0}
+.pr-muted{color:#899AAF;font-size:15px}
+.pr-note{margin:6px 0 0;text-align:center;font-size:13px;line-height:1.7;color:#899AAF}
+.pr-note b{display:block;font-weight:500;color:#B9C5D6;font-size:14px}
 `;
 
 const RECEIPT_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>';
@@ -131,34 +145,45 @@ export function setup(ctx) {
     const saved = r.fullKrw !== null && r.costKrw !== null ? Math.max(0, r.fullKrw - r.costKrw) : null;
     const gen = r.durationMs && r.ttftMs ? Math.max(0, r.durationMs - r.ttftMs) : 0;
     const srcNote = r.source === 'provider'
-      ? 'OpenRouter가 알려 준 실제 청구 금액이에요.'
+      ? 'OpenRouter가 알려 준 실제 청구 금액'
       : r.source === 'table'
-        ? '공식 단가표로 계산한 예상 금액이에요.'
-        : '이 모델은 단가표에 없어서 금액을 계산하지 못했어요.';
+        ? '공식 단가표로 계산한 예상 금액'
+        : '단가표에 없는 모델이라 금액 계산 불가';
+    const modelFull = r.model || '모델 정보 없음';
+    const slash = modelFull.indexOf('/');
+    const vendor = slash > 0 ? modelFull.slice(0, slash) : '';
+    const modelName = slash > 0 ? modelFull.slice(slash + 1) : modelFull;
+    const amt = r.costKrw === null ? '—' : won(r.costKrw).replace(/원$/, '');
+    const ttftPct = r.durationMs && r.ttftMs ? Math.min(100, Math.round((r.ttftMs / r.durationMs) * 100)) : 0;
     const html = `
 <div class="pr-sheet-wrap" role="dialog" aria-modal="true" aria-label="영수증">
   <button type="button" class="pr-sheet-close" aria-label="영수증 닫기"></button>
   <div class="pr-sheet">
     <div class="pr-handle"></div>
-    <div class="pr-head"><b>영수증</b><span>${esc(r.model || '모델 정보 없음')}</span></div>
-    <div class="pr-card">
-      <span class="pr-muted">이번 답변 비용</span>
-      <div class="pr-big"><b>${won(r.costKrw)}</b>${saved ? `<s>${won(r.fullKrw)}</s>` : ''}</div>
-      <span class="pr-muted" style="color:#B9C5D6">캐시 적중 ${hit}%${saved ? ' · ' + won(saved) + ' 절약' : ''}</span>
+    <div class="pr-top">
+      <span class="pr-title">영수증</span>
+      <span class="pr-model">${vendor ? `<i>${esc(vendor)}</i>` : ''}${esc(modelName)}</span>
+    </div>
+    <div class="pr-amount"><b>${esc(amt)}</b>${r.costKrw === null ? '' : '<span>원</span>'}</div>
+    ${saved ? `<div class="pr-full">정가 <s>${won(r.fullKrw)}</s> · ${won(saved)} 아낌</div>` : ''}
+    <div class="pr-meter">
+      <div class="pr-meter-h"><span>캐시 적중</span><b>${hit}%</b></div>
+      <div class="pr-track"><em style="width:${hit}%"></em></div>
+      <div class="pr-legend"><span>캐시 ${n(r.cachedTokens)}</span><span>새로 읽음 ${n(Math.max(0, r.inputTokens - r.cachedTokens))}</span></div>
     </div>
     <div class="pr-card">
       <div class="pr-row"><span>입력 토큰</span><b>${n(r.inputTokens)}</b></div>
-      <div class="pr-row"><span class="k">그중 캐시에서 처리</span><span>${n(r.cachedTokens)}</span></div>
-    </div>
-    <div class="pr-card">
+      <div class="pr-row sub"><span>그중 캐시</span><span>${n(r.cachedTokens)}</span></div>
+      <div class="pr-gap"></div>
       <div class="pr-row"><span>출력 토큰</span><b>${n(r.outputTokens)}</b></div>
-      ${r.reasoningTokens ? `<div class="pr-row"><span class="k">그중 추론</span><span>${n(r.reasoningTokens)}</span></div>` : ''}
+      ${r.reasoningTokens ? `<div class="pr-row sub"><span>그중 추론</span><span>${n(r.reasoningTokens)}</span></div>` : ''}
     </div>
-    <div class="pr-card">
-      <div class="pr-row"><span>생성 시간</span><b>${sec(r.durationMs)}</b></div>
-      ${r.ttftMs ? `<div class="pr-row"><span class="k">첫 토큰까지</span><span>${sec(r.ttftMs)}</span></div><div class="pr-row"><span class="k">본문 생성</span><span>${sec(gen)}</span></div>` : ''}
+    <div class="pr-meter">
+      <div class="pr-meter-h"><span>생성 시간</span><b>${sec(r.durationMs)}</b></div>
+      ${ttftPct ? `<div class="pr-track"><em class="s" style="width:${ttftPct}%"></em><em style="flex:1"></em></div>
+      <div class="pr-legend"><span><i class="s"></i>첫 글자까지 ${sec(r.ttftMs)}</span><span><i></i>본문 ${sec(gen)}</span></div>` : ''}
     </div>
-    <p class="pr-note">${srcNote} 환율 1달러 = ${n(r.fx)}원.</p>
+    <p class="pr-note"><b>${srcNote}</b>1달러 = ${n(r.fx)}원 기준</p>
   </div>
 </div>`;
     sheet = ctx.dom.inject(document.body, html, 'beforeend');
