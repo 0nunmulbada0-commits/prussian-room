@@ -27,7 +27,15 @@ const STYLE = `
   color:#B9C5D6;font:500 15px/1 system-ui,-apple-system,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:18px}
 .pr-chip:focus-visible{outline:2px solid #B9C5D6;outline-offset:2px}
 .pr-chip svg{flex:none}
-.pr-chip-row{display:flex;justify-content:flex-end;width:100%}
+.pr-chip-row{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:100%;margin-top:4px}
+.pr-act{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;color:#B9C5D6;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-act:active{background:#1C2D46}
+.pr-act[disabled]{opacity:.35;pointer-events:none}
+.pr-act:focus-visible{outline:2px solid #B9C5D6;outline-offset:-2px}
+.pr-act.stop{width:auto;padding:0 14px;gap:6px;background:#1C2D46;color:#E6EBF3;font:500 14px/1 'Noto Sans KR',system-ui,sans-serif}
+.pr-acts{display:flex;align-items:center;gap:2px;margin-right:auto}
+.pr-busy{font-size:13px;color:#899AAF;margin-left:6px}
+.pr-toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;background:#1C2D46;color:#E6EBF3;padding:12px 18px;border-radius:14px;font:500 14px/1.4 'Noto Sans KR',system-ui,sans-serif;max-width:86vw;text-align:center}
 .pr-sheet-wrap{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(4,7,13,.72)}
 .pr-sheet-close{flex:1;min-height:60px;border:0;background:transparent}
 .pr-sheet{max-height:80vh;overflow-y:auto;background:#152338;color:#E6EBF3;border-radius:24px 24px 0 0;
@@ -63,6 +71,13 @@ const STYLE = `
 
 const RECEIPT_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>';
 
+const ICON = {
+  regen: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v4h-4"></path></svg>',
+  cont: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12"></path><path d="M13 7l5 5-5 5"></path></svg>',
+  copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>',
+  stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>',
+};
+
 function won(v) {
   if (v === null || v === undefined) return '—';
   if (v < 10) return v.toFixed(2) + '원';
@@ -89,29 +104,103 @@ export function setup(ctx) {
     return document.querySelector(`[data-spindle-mount="message_footer"][data-spindle-scope^="message:${safe}:"]`);
   }
 
-  function chipHtml(r) {
-    const label = r.costKrw === null ? n(r.outputTokens) + '토큰' : won(r.costKrw);
-    return `<div class="pr-chip-row"><button type="button" class="pr-chip" aria-label="영수증 보기">${esc(label)}${RECEIPT_ICON}</button></div>`;
+  // ── Generation state ──
+  // Lumiverse shows its own stop button while a reply is being written; that is the
+  // most reliable "busy" signal on every version. Our own lock covers the gap
+  // between a tap and the moment generation actually starts.
+  let lockUntil = 0;
+  let lastStopSeen = false;
+  function hostStopButton() { return document.querySelector('button[class*="_sendBtnStop_"]'); }
+  function busy() { return !!hostStopButton() || Date.now() < lockUntil; }
+  function lock(ms) { lockUntil = Date.now() + ms; queueScan(); setTimeout(queueScan, ms + 50); }
+
+  let toastEl = null; let toastTimer = 0;
+  function toast(text) {
+    if (toastEl) { ctx.dom.uninject(toastEl); toastEl = null; }
+    clearTimeout(toastTimer);
+    toastEl = ctx.dom.inject(document.body, `<div class="pr-toast" role="status">${esc(text)}</div>`, 'beforeend');
+    toastTimer = setTimeout(() => { if (toastEl) { ctx.dom.uninject(toastEl); toastEl = null; } }, 2400);
   }
 
-  function placeChip(messageId) {
-    const r = receipts.get(messageId);
-    if (!r) return;
-    const old = chips.get(messageId);
-    if (old && old.isConnected) {
-      const btn = old.querySelector('.pr-chip');
-      if (btn && btn.getAttribute('data-v') === String(r.costKrw)) return;
-      ctx.dom.uninject(old);
+  function runCommand(id) {
+    if (busy()) { toast('이미 답변을 만드는 중이에요.'); return; }
+    lock(8000); // released early when generation starts and ends
+    const surfaces = ctx.host && ctx.host.surfaces;
+    if (!surfaces || typeof surfaces.invoke !== 'function') {
+      lockUntil = 0; toast('이 루미버스 버전에서는 지원되지 않아요.'); return;
     }
+    Promise.resolve()
+      .then(() => surfaces.invoke({ kind: 'command', id }))
+      .catch((err) => {
+        lockUntil = 0; queueScan();
+        const m = String(err && err.message || err);
+        toast(m.includes('PERMISSION') ? '확장 권한에서 "generation"을 허용해 주세요.' : '실행하지 못했어요. 잠시 후 다시 해 주세요.');
+      });
+  }
+
+  function lastMessageInfo() {
+    const all = document.querySelectorAll('[data-message-id]');
+    const el = all.length ? all[all.length - 1] : null;
+    if (!el) return null;
+    const part = el.getAttribute('data-part');
+    const isUser = part ? part === 'user' : /(^|\s)_user_/.test(el.className || '');
+    return { id: el.getAttribute('data-message-id'), el, isUser };
+  }
+
+  function copyMessage(messageId) {
+    const el = ctx.dom.findMessageElement ? ctx.dom.findMessageElement(messageId) : null;
+    const body = el && (el.querySelector('[class*="_contentChar_"]') || el.querySelector('[class*="_content_"]'));
+    const text = body ? String(body.innerText || body.textContent || '').trim() : '';
+    if (!text) { toast('복사할 내용이 없어요.'); return; }
+    const done = () => toast('복사했어요.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => toast('복사하지 못했어요.'));
+    else toast('이 기기에서는 복사가 지원되지 않아요.');
+  }
+
+  // One row per message: actions on the left (newest reply only), price on the right.
+  function rowHtml(messageId, isLast, isBusy) {
+    const r = receipts.get(messageId);
+    let left = '';
+    if (isLast) {
+      left = isBusy
+        ? (hostStopButton()
+          ? `<div class="pr-acts"><button type="button" class="pr-act stop" data-act="stop" aria-label="생성 멈추기">${ICON.stop}멈추기</button><span class="pr-busy">쓰는 중…</span></div>`
+          : `<div class="pr-acts"><span class="pr-busy">요청 보내는 중…</span></div>`)
+        : `<div class="pr-acts">
+            <button type="button" class="pr-act" data-act="regen" aria-label="다시 생성">${ICON.regen}</button>
+            <button type="button" class="pr-act" data-act="cont" aria-label="이어쓰기">${ICON.cont}</button>
+            <button type="button" class="pr-act" data-act="copy" aria-label="복사">${ICON.copy}</button>
+          </div>`;
+    }
+    const chip = r ? `<button type="button" class="pr-chip" data-act="receipt" aria-label="영수증 보기">${esc(r.costKrw === null ? n(r.outputTokens) + '토큰' : won(r.costKrw))}${RECEIPT_ICON}</button>` : '';
+    if (!left && !chip) return '';
+    return `<div class="pr-chip-row">${left}${chip}</div>`;
+  }
+
+  function placeRow(messageId, isLast, isBusy) {
+    const r = receipts.get(messageId);
+    const sig = `${r ? r.costKrw : 'x'}|${isLast ? 1 : 0}|${isLast && isBusy ? (hostStopButton() ? 2 : 1) : 0}`;
+    const old = chips.get(messageId);
+    if (old && old.isConnected && old.getAttribute('data-sig') === sig) return;
+    if (old) { try { ctx.dom.uninject(old); } catch (e) {} chips.delete(messageId); }
+    const html = rowHtml(messageId, isLast, isBusy);
+    if (!html) return;
     const footer = footerFor(messageId);
     if (!footer) return;
     try {
-      const wrap = ctx.dom.inject(footer, chipHtml(r), 'beforeend');
-      const btn = wrap.querySelector('.pr-chip');
-      if (btn) {
-        btn.setAttribute('data-v', String(r.costKrw));
-        btn.addEventListener('click', (e) => { e.stopPropagation(); openSheet(messageId); });
-      }
+      const wrap = ctx.dom.inject(footer, html, 'beforeend');
+      wrap.setAttribute('data-sig', sig);
+      wrap.addEventListener('click', (e) => {
+        const btn = e.target.closest && e.target.closest('[data-act]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.getAttribute('data-act');
+        if (act === 'receipt') openSheet(messageId);
+        else if (act === 'copy') copyMessage(messageId);
+        else if (act === 'regen') confirmThen(messageId, '다시 생성할까요?', '지금 답변 옆에 새 답변이 하나 더 생겨요.', '다시 생성', () => runCommand('action-regenerate'));
+        else if (act === 'cont') confirmThen(messageId, '이어서 쓸까요?', '지금 답변 뒤에 내용을 더 붙여요.', '이어쓰기', () => runCommand('action-continue'));
+        else if (act === 'stop') askStop();
+      });
       chips.set(messageId, wrap);
     } catch (err) {
       // footer vanished between query and inject; next scan will retry
@@ -120,10 +209,17 @@ export function setup(ctx) {
 
   function scan() {
     scanQueued = false;
-    for (const id of receipts.keys()) {
-      const w = chips.get(id);
-      if (!w || !w.isConnected) placeChip(id);
+    const last = lastMessageInfo();
+    const lastId = last && !last.isUser ? last.id : null;
+    // Generation finished: release our lock right away.
+    if (lastStopSeen && !hostStopButton()) lockUntil = 0;
+    lastStopSeen = !!hostStopButton();
+    const isBusy = busy();
+    for (const [id, w] of chips) {
+      if (!w.isConnected || (id !== lastId && !receipts.has(id))) { try { ctx.dom.uninject(w); } catch (e) {} chips.delete(id); }
     }
+    for (const id of receipts.keys()) placeRow(id, id === lastId, isBusy);
+    if (lastId) placeRow(lastId, true, isBusy);
   }
   function queueScan() {
     if (scanQueued) return;
@@ -230,30 +326,61 @@ export function setup(ctx) {
     return { btn, atLast: m ? m[1] === m[2] : false };
   }
   function closeConfirm() { if (confirmEl) { ctx.dom.uninject(confirmEl); confirmEl = null; } }
-  function askReroll(btn) {
+  function estimate(messageId) {
+    const r = messageId ? receipts.get(messageId) : null;
+    return r && r.costKrw !== null ? `직전 답변 기준 약 ${won(r.costKrw)} 들어요.` : '요금이 청구돼요.';
+  }
+  function confirmThen(messageId, title, body, yesLabel, onYes, plain) {
+    if (busy() && !plain) { toast('이미 답변을 만드는 중이에요.'); return; }
     closeConfirm();
-    const msgEl = btn.closest('[data-message-id]');
-    const r = msgEl ? receipts.get(msgEl.getAttribute('data-message-id')) : null;
-    const est = r && r.costKrw !== null ? `직전 답변 기준 약 ${won(r.costKrw)} 들어요.` : '요금이 청구돼요.';
+    const msg = plain ? body : `${estimate(messageId)} ${body}`;
     confirmEl = ctx.dom.inject(document.body, `
-<div class="pr-sheet-wrap pr-confirm" role="dialog" aria-modal="true" aria-label="새 답변 확인">
+<div class="pr-sheet-wrap pr-confirm" role="dialog" aria-modal="true" aria-label="${esc(title)}">
   <button type="button" class="pr-sheet-close" aria-label="취소"></button>
   <div class="pr-sheet">
     <div class="pr-handle"></div>
-    <div class="pr-head"><b>새 답변을 만들까요?</b></div>
-    <p class="pr-confirm-msg">${esc(est)} 지금 답변은 그대로 남아요.</p>
-    <div class="pr-btns"><button type="button" class="pr-no">취소</button><button type="button" class="pr-yes">새로 만들기</button></div>
+    <div class="pr-head"><b>${esc(title)}</b></div>
+    <p class="pr-confirm-msg">${esc(msg)}</p>
+    <div class="pr-btns"><button type="button" class="pr-no">취소</button><button type="button" class="pr-yes">${esc(yesLabel)}</button></div>
   </div>
 </div>`, 'beforeend');
     const no = () => closeConfirm();
-    confirmEl.querySelector('.pr-sheet-close').addEventListener('click', no);
+    const closeBtn = confirmEl.querySelector('.pr-sheet-close');
+    closeBtn.addEventListener('click', no);
+    closeBtn.addEventListener('touchmove', no, { passive: true });
+    closeBtn.addEventListener('wheel', no, { passive: true });
     confirmEl.querySelector('.pr-no').addEventListener('click', no);
+    let fired = false; // a double tap on "yes" must not run twice
     confirmEl.querySelector('.pr-yes').addEventListener('click', () => {
+      if (fired) return; fired = true;
       closeConfirm();
-      if (!btn.isConnected) return;
-      bypass = true;
-      try { btn.click(); } finally { bypass = false; }
+      onYes();
     });
+  }
+  function clickHost(btn) {
+    if (!btn || !btn.isConnected) return;
+    bypass = true;
+    try { btn.click(); } finally { bypass = false; }
+  }
+  function askStop() {
+    const stopBtn = hostStopButton();
+    if (!stopBtn) { queueScan(); return; }
+    confirmThen(null, '여기서 멈출까요?', '지금까지 쓴 부분은 남고, 그만큼의 요금은 이미 나갔어요.', '멈추기', () => clickHost(hostStopButton()), true);
+  }
+  function askReroll(btn) {
+    const msgEl = btn.closest('[data-message-id]');
+    const id = msgEl ? msgEl.getAttribute('data-message-id') : null;
+    confirmThen(id, '새 답변을 만들까요?', '지금 답변은 그대로 남아요.', '새로 만들기', () => { lock(8000); clickHost(btn); });
+  }
+  // Lumiverse's own composer buttons (↻ regenerate, ↵ continue, ■ stop) get the same confirm.
+  function hostComposerAction(target) {
+    const btn = target && target.closest && target.closest('button');
+    if (!btn) return null;
+    if (/_sendBtnStop_/.test(btn.className)) return { btn, kind: 'stop' };
+    if (!/_actionBtn_/.test(btn.className)) return null;
+    if (btn.querySelector('svg.lucide-rotate-cw')) return { btn, kind: 'regen' };
+    if (btn.querySelector('svg.lucide-corner-down-left')) return { btn, kind: 'cont' };
+    return null;
   }
   const onPointerDown = (e) => {
     // Long press on › makes a background reply; turn that off entirely.
@@ -261,6 +388,17 @@ export function setup(ctx) {
   };
   const onClick = (e) => {
     if (bypass) return;
+    const host = hostComposerAction(e.target);
+    if (host) {
+      e.preventDefault();
+      e.stopPropagation();
+      const last = lastMessageInfo();
+      const lastId = last && !last.isUser ? last.id : null;
+      if (host.kind === 'stop') askStop();
+      else if (host.kind === 'regen') confirmThen(lastId, '다시 생성할까요?', '지금 답변 옆에 새 답변이 하나 더 생겨요.', '다시 생성', () => { lock(8000); clickHost(host.btn); });
+      else confirmThen(lastId, '이어서 쓸까요?', '지금 답변 뒤에 내용을 더 붙여요.', '이어쓰기', () => { lock(8000); clickHost(host.btn); });
+      return;
+    }
     const hit = swipeNext(e.target);
     if (!hit || !hit.atLast || hit.btn.disabled) return;
     e.preventDefault();
@@ -278,17 +416,29 @@ export function setup(ctx) {
       receipts.clear();
     }
     for (const r of payload.receipts || []) receipts.set(r.messageId, r);
-    for (const r of payload.receipts || []) placeChip(r.messageId);
+    queueScan();
   });
 
   // Messages mount and unmount as the list scrolls; re-attach chips when they come back.
   observer = new MutationObserver(queueScan);
   observer.observe(document.body, { childList: true, subtree: true });
 
+  const evUnsubs = [];
+  if (ctx.events && typeof ctx.events.on === 'function') {
+    for (const ev of ['GENERATION_STARTED', 'GENERATION_ENDED', 'GENERATION_STOPPED']) {
+      try { evUnsubs.push(ctx.events.on(ev, () => { if (ev !== 'GENERATION_STARTED') lockUntil = 0; queueScan(); setTimeout(queueScan, 300); })); } catch (e) {}
+    }
+  }
+
   ctx.sendToBackend({ type: 'need_receipts' });
+  queueScan();
 
   return () => {
     unsub();
+    for (const u of evUnsubs) { try { u(); } catch (e) {} }
+    for (const w of chips.values()) { try { ctx.dom.uninject(w); } catch (e) {} }
+    chips.clear();
+    if (toastEl) { try { ctx.dom.uninject(toastEl); } catch (e) {} }
     if (observer) observer.disconnect();
     closeSheet();
     closeConfirm();
