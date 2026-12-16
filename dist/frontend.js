@@ -1,6 +1,18 @@
 // Prussian Room — frontend (runs in the Lumiverse page).
 // Shows a KRW price chip under each assistant reply; tapping it opens a receipt sheet.
 
+
+// Fonts from the design: Noto Sans KR for the app, Noto Serif KR for character prose.
+// @import must sit alone at the top of its own stylesheet.
+const FONT_IMPORT = `@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;500;600&display=swap');`;
+const FONT_STYLE = `
+:root{--lumiverse-font-family:'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif !important;}
+body{font-family:var(--lumiverse-font-family);}
+[class*="_contentChar_"],[class*="_contentChar_"] p{font-family:'Noto Serif KR','AppleMyungjo',serif !important;font-weight:500;word-break:keep-all;overflow-wrap:break-word;}
+[class*="_contentUser_"]{word-break:keep-all;overflow-wrap:break-word;}
+[class*="_contentChar_"] code,[class*="_contentChar_"] pre{font-family:var(--lumiverse-font-mono,monospace) !important;}
+`;
+
 const STYLE = `
 .pr-chip{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 8px;margin:2px 0 0 auto;
   color:#B9C5D6;font:500 15px/1 system-ui,-apple-system,'Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;border-radius:18px}
@@ -45,6 +57,8 @@ export function setup(ctx) {
   let observer = null;
   let scanQueued = false;
 
+  const removeFontImport = ctx.dom.addStyle(FONT_IMPORT);
+  const removeFontStyle = ctx.dom.addStyle(FONT_STYLE);
   const removeStyle = ctx.dom.addStyle(STYLE);
 
   function footerFor(messageId) {
@@ -187,7 +201,7 @@ export function setup(ctx) {
     unsub();
     if (observer) observer.disconnect();
     closeSheet();
-    removeStyle();
+    removeStyle(); removeFontStyle(); removeFontImport();
     ctx.dom.cleanup();
   };
 }
