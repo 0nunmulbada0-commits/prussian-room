@@ -11,6 +11,10 @@ const FX_KRW_PER_USD = 1350;
 // Sources: OpenRouter list (Gemini 4, 2026-12-16), ai.google.dev pricing,
 // platform.claude.com pricing, api-docs.deepseek.com pricing (peak rates).
 const PRICES = [
+  ['gemini-3.8-flash', [1.5, 0.15, 7.5], [[0.75, 0.075, 3.75], '2026-12-31']],
+  ['gemini-3.7-flash', [1.5, 0.15, 7.5], [[0.75, 0.075, 3.75], '2026-12-31']],
+  ['opus-4-7', [5.0, 0.5, 25.0]],
+  ['opus-4.7', [5.0, 0.5, 25.0]],
   ['gemini-4-carbon', [4.0, 0.2, 20.0]],
   ['gemini-4-argon', [4.0, 0.2, 20.0]],
   ['gemini-4-neon', [3.0, 0.15, 15.0]],
@@ -38,7 +42,11 @@ const PRICES = [
 function priceFor(model) {
   if (!model) return null;
   const m = String(model).toLowerCase();
-  for (const [key, p] of PRICES) if (m.includes(key)) return p;
+  for (const [key, p, promo] of PRICES) {
+    if (!m.includes(key)) continue;
+    if (promo && new Date().toISOString().slice(0, 10) <= promo[1]) return promo[0];
+    return p;
+  }
   return null;
 }
 

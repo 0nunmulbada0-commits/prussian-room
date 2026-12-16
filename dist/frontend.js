@@ -16,28 +16,36 @@ body{font-family:var(--lumiverse-font-family);}
 `;
 
 const STYLE = `
-.pr-models .pr-sheet{gap:8px}
-.pr-mlist{display:flex;flex-direction:column;gap:8px;margin-top:4px}
-.pr-m{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;width:100%;padding:16px;border-radius:16px;background:#1C2D46;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pr-m:active{background:#22365A}
-.pr-m.on{background:#22365A}
-.pr-m .ck{flex:none;width:22px;height:22px;border-radius:11px;margin-top:2px;background:#0F1A2B;display:flex;align-items:center;justify-content:center}
-.pr-m.on .ck{background:#304D9C}
-.pr-m .bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.pr-m .t{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:#E6EBF3}
-.pr-m .t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pr-m .tag{flex:none;font-size:12px;font-weight:500;padding:3px 8px;border-radius:999px;background:#0F1A2B;color:#B9C5D6}
-.pr-m .sub{font-size:13px;color:#899AAF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pr-m .d{font-size:14px;line-height:1.6;color:#B9C5D6;word-break:keep-all}
-.pr-m .pr{flex:none;text-align:right;font-variant-numeric:tabular-nums}
-.pr-m .pr b{display:block;font-size:16px;font-weight:600;color:#E6EBF3}
-.pr-m .pr small{font-size:12px;color:#899AAF}
+.pr-models .pr-sheet{height:62vh;max-height:none;padding-top:0;gap:0;transition:height .22s ease}
+.pr-models .pr-sheet.full{height:92vh}
+.pr-drag{flex:none;padding:12px 0 10px;cursor:grab;touch-action:none}
+.pr-drag .pr-handle{margin:0 auto 12px}
+.pr-mscroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+.pr-mg{margin:14px 4px 4px;font-size:12px;letter-spacing:.14em;color:#899AAF;font-weight:600}
+.pr-m{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-m:active{background:#1C2D46}
+.pr-m.on{background:#1C2D46}
+.pr-m .bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pr-m .t{font-size:15px;line-height:1.4;color:#E6EBF3}
+.pr-m .t b{font-weight:600}
+.pr-m .t .p{color:#B9C5D6;font-variant-numeric:tabular-nums}
+.pr-m .t .off{color:#8FA8EA;margin-left:4px;font-size:13px}
+.pr-m .d{font-size:13px;line-height:1.55;color:#899AAF;word-break:keep-all}
+.pr-m .ck{flex:none;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#8FA8EA}
 
-/* Composer toolbar: fewer, bigger, easier-to-hit icons */
-[class*="_actionBar_"]{gap:6px !important;align-items:center}
-[class*="_actionBar_"] [class*="_actionBtn_"]{width:44px !important;height:44px !important;flex:0 0 44px !important;border-radius:12px !important}
-[class*="_actionBar_"] [class*="_actionBtn_"] svg{width:22px !important;height:22px !important}
-[class*="_actionBar_"] [class*="_actionDivider_"]{height:20px !important;margin:0 4px !important}
+/* Composer: wide input on top, small icon row + model chip underneath */
+[data-component="InputArea"]{background:#101A2A !important;border:0 !important;box-shadow:none !important;gap:8px !important;padding:10px 12px calc(8px + env(safe-area-inset-bottom)) !important}
+[data-component="InputArea"] [class*="_attachBtn_"]{display:none !important}
+[data-component="InputArea"] [class*="_inputWrapper_"]{background:#152338 !important;box-shadow:none !important;min-height:52px !important;border-radius:16px !important}
+[data-component="InputArea"] [class*="_textarea_"],[data-component="InputArea"] [class*="_textareaMirror_"]{font-size:16px !important;line-height:1.55 !important;padding:13px 16px !important}
+[data-component="InputArea"] [class*="_actionBar_"]{order:2;gap:2px !important;align-items:center}
+[data-component="InputArea"] [class*="_extensionToolbar_"]{order:3}
+[data-component="InputArea"] [class*="_actionBar_"] [class*="_actionBtn_"]{width:40px !important;height:40px !important;flex:0 0 40px !important;border-radius:12px !important;color:#899AAF}
+[data-component="InputArea"] [class*="_actionBar_"] [class*="_actionBtn_"] svg{width:20px !important;height:20px !important}
+[data-component="InputArea"] [class*="_actionBar_"] [class*="_actionDivider_"]{display:none !important}
+.pr-mchip{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;flex:none;height:38px;margin-left:auto;padding:0 6px 0 14px;border-radius:19px;background:#152338;color:#E6EBF3;font:500 14px/1 'Noto Sans KR',system-ui,sans-serif;cursor:pointer;max-width:52vw;-webkit-tap-highlight-color:transparent}
+.pr-mchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-mchip i{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-left:1px solid #22365A;padding-left:4px;color:#899AAF}
 .pr-send-preview{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:#0F1A2B;color:#E6EBF3;font-size:15px;line-height:1.6;max-height:30vh;overflow:auto;white-space:pre-wrap;word-break:keep-all;overflow-wrap:break-word}
 
 .pr-confirm .pr-sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom));}
@@ -102,35 +110,46 @@ const ICON = {
   stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>',
 };
 
-// Model notes for the picker. Matched against the connection's model id.
-// r = USD per 1M tokens [input, cache read, output].
+// Model notes for the picker. Matched against the connection's model id (first match wins).
+// r = USD per 1M tokens [input, cache read, output]; promo = [rates, 'YYYY-MM-DD' last day].
 const MODEL_INFO = [
-  ['gemini-4-carbon', 'Gemini 4 Carbon', '최상위', [4, 0.2, 20], '가장 깊이 생각해서 복잡한 설정과 긴 복선까지 짚어요. 가장 느리고 비싸요.'],
-  ['gemini-4-argon', 'Gemini 4 Argon', '종료 중', [4, 0.2, 20], 'Carbon으로 넘어가는 중인 모델이라 새로 고를 이유는 적어요.'],
-  ['gemini-4-neon', 'Gemini 4 Neon', '추천', [3, 0.15, 15], 'Carbon에 가까운 성능에 더 빠르고 저렴해요. 장편 RP 기본값으로 좋아요.'],
-  ['gemini-4-hydrogen', 'Gemini 4 Hydrogen', '경량', [1.5, 0.075, 7.5], '빠르고 저렴해요. 일상 RP나 요약 같은 보조 작업에 맞아요.'],
-  ['gemini-3.5-flash', 'Gemini 3.5 Flash', '주력', [1.5, 0.15, 9], '빠르고 긴 대화에서도 설정을 잘 붙잡아요. 무난한 기본값.'],
-  ['gemini-3.1-pro', 'Gemini 3.1 Pro', '미리보기', [2, 0.2, 12], '복잡한 설정·다인물 장면에 강해요. 동작이 바뀔 수 있어요.'],
-  ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite', '최저가', [0.25, 0.025, 1.5], '가장 저렴해요. 기억 요약·정리용으로 좋아요.'],
-  ['gemini-3-flash', 'Gemini 3 Flash', '저렴', [0.5, 0.05, 3], '가볍고 빠른 모델. 일상 대화형 RP나 테스트용.'],
-  ['gemini-2.5-pro', 'Gemini 2.5 Pro', '이전 세대', [1.25, 0.125, 10], '안정판이라 결과가 일정해요.'],
-  ['gemini-2.5-flash', 'Gemini 2.5 Flash', '이전 세대', [0.3, 0.03, 2.5], '저렴한 이전 세대 경량 모델.'],
-  ['fable-5', 'Claude Fable 5.2', '최상위', [8, 0.2, 40], '서사의 깊이와 몰입이 가장 뛰어나지만 출력 단가가 가장 높아요.'],
-  ['opus-5', 'Claude Opus 5.5', '고성능', [4, 0.2, 20], '캐릭터 해석과 긴 대화 몰입이 강해요. 캐시 할인 폭이 커요.'],
-  ['sonnet-5', 'Claude Sonnet 5.5', '균형', [2, 0.1, 10], '품질과 가격의 균형. 매일 쓰는 장편 RP 주력으로 무난해요.'],
-  ['haiku-5', 'Claude Haiku 5.5', '보조', [0.1, 0.01, 0.5], '아주 저렴하고 빨라요. 요약·상태창 갱신 같은 보조용.'],
-  ['deepseek-v4-pro', 'DeepSeek V4 Pro', '가성비', [1.32, 0.044, 3.96], '캐시가 맞으면 입력이 아주 싸요. 피크 외 시간엔 절반 가격.'],
-  ['flash', 'DeepSeek V4.1 Flash', '초저가', [0.3, 0.006, 1.2], '가볍게 많이 돌리는 RP나 보조 작업용.'],
+  { k: 'gemini-4-carbon', g: 'GEMINI', n: 'Gemini 4 Carbon', r: [4, 0.2, 20], d: '깊이 있는 추론과 뛰어난 맥락 이해가 돋보여요. 복잡한 세계관과 긴 호흡의 이야기에 추천해요.' },
+  { k: 'gemini-4-argon', g: 'GEMINI', n: 'Gemini 4 Argon', r: [4, 0.2, 20], d: '복잡한 설정과 다양한 인물 관계를 함께 고려해요. 여러 사건이 얽힌 이야기를 즐기기에 좋아요.' },
+  { k: 'gemini-4-neon', g: 'GEMINI', n: 'Gemini 4 Neon', r: [3, 0.15, 15], d: '뛰어난 이해력과 빠른 응답 속도를 고루 갖췄어요. 몰입감 있는 장편 대화를 즐기고 싶을 때 추천해요.' },
+  { k: 'gemini-4-hydrogen', g: 'GEMINI', n: 'Gemini 4 Hydrogen', r: [1.5, 0.075, 7.5], d: '가볍고 빠른 Gemini 4예요. 일상 대화나 기억 요약 같은 보조 작업에 잘 어울려요.' },
+  { k: 'gemini-3.8-flash', g: 'GEMINI', n: 'Gemini 3.8 Flash', r: [1.5, 0.15, 7.5], promo: [[0.75, 0.075, 3.75], '2026-12-31'], d: '한층 향상된 추론 능력과 빠른 반응 속도를 갖췄어요. 복잡한 상황에서도 경쾌한 전개를 즐기기 좋아요.' },
+  { k: 'gemini-3.7-flash', g: 'GEMINI', n: 'Gemini 3.7 Flash', r: [1.5, 0.15, 7.5], promo: [[0.75, 0.075, 3.75], '2026-12-31'], d: '빠른 응답과 다단계 추론을 함께 갖춘 Flash 모델이에요.' },
+  { k: 'gemini-3.5-flash', g: 'GEMINI', n: 'Gemini 3.5 Flash', r: [1.5, 0.15, 9], d: '빠른 응답과 자연스러운 이야기 전개가 매력적이에요. 일상부터 다양한 상황극까지 두루 어울려요.' },
+  { k: 'gemini-3.1-pro', g: 'GEMINI', n: 'Gemini 3.1 Pro', r: [2, 0.2, 12], d: '여러 인물이 얽힌 장면과 촘촘한 설정에 강해요.' },
+  { k: 'gemini-3.1-flash-lite', g: 'GEMINI', n: 'Gemini 3.1 Flash-Lite', r: [0.25, 0.025, 1.5], d: '가볍고 경제적인 모델이에요. 간단한 대화나 번역, 기억 요약과 정리에 추천해요.' },
+  { k: 'gemini-3-flash', g: 'GEMINI', n: 'Gemini 3 Flash', r: [0.5, 0.05, 3], d: '빠른 처리에 중점을 둔 경량 모델이에요.' },
+  { k: 'gemini-2.5-pro', g: 'GEMINI', n: 'Gemini 2.5 Pro', r: [1.25, 0.125, 10], d: '이전 세대 안정판이라 결과가 고르게 나와요.' },
+  { k: 'gemini-2.5-flash', g: 'GEMINI', n: 'Gemini 2.5 Flash', r: [0.3, 0.03, 2.5], d: '저렴한 이전 세대 경량 모델이에요.' },
+  { k: 'fable-5', g: 'CLAUDE', n: 'Claude Fable 5.2', r: [8, 0.2, 40], d: '서사의 깊이와 몰입이 가장 뛰어나요. 대신 가장 비싸요.' },
+  { k: 'opus-5', g: 'CLAUDE', n: 'Claude Opus 5.5', r: [4, 0.2, 20], d: '섬세한 감정선과 입체적인 인물 표현을 즐기기에 좋아요. 캐릭터와의 깊은 교감과 몰입감을 원할 때 추천해요.' },
+  { k: 'opus-4', g: 'CLAUDE', n: 'Claude Opus 4.7', r: [5, 0.5, 25], d: '긴 글의 흐름과 세부적인 설정을 이어가는 데 강해요. 풍부한 묘사와 차분한 서사를 즐기고 싶을 때 추천해요.' },
+  { k: 'sonnet-5', g: 'CLAUDE', n: 'Claude Sonnet 5.5', r: [2, 0.1, 10], d: '품질과 가격의 균형이 좋아요. 매일 쓰는 장편 대화에 무난해요.' },
+  { k: 'haiku-5', g: 'CLAUDE', n: 'Claude Haiku 5.5', r: [0.1, 0.01, 0.5], d: '아주 저렴하고 빨라요. 요약 같은 보조 작업용이에요.' },
+  { k: 'deepseek-v4-pro', g: 'DEEPSEEK', n: 'DeepSeek V4 Pro', r: [1.32, 0.044, 3.96], d: '캐시가 맞으면 입력이 아주 싸요. 긴 대화를 저렴하게 이어가기 좋아요.' },
+  { k: 'deepseek', g: 'DEEPSEEK', n: 'DeepSeek V4.1 Flash', r: [0.3, 0.006, 1.2], d: '빠른 응답과 저렴한 비용이 매력적이에요. 부담 없이 많은 대화를 나누거나 보조 작업에 활용하기 좋아요.' },
 ];
 function modelInfo(model, provider) {
-  const m = String(model || '').toLowerCase();
+  const m = (String(model || '') + ' ' + String(provider || '')).toLowerCase().replace(/(\d)-(\d)/g, '$1.$2');
+  const raw = String(model || '').toLowerCase();
   for (const row of MODEL_INFO) {
-    if (row[0] === 'flash' && !/deepseek/.test(m + String(provider || '').toLowerCase())) continue;
-    if (m.includes(row[0])) return { name: row[1], tag: row[2], r: row[3], desc: row[4] };
+    if (row.k === 'deepseek' && !/flash/.test(m)) continue;
+    if (m.includes(row.k) || raw.includes(row.k)) {
+      let r = row.r; let off = 0;
+      if (row.promo && new Date().toISOString().slice(0, 10) <= row.promo[1]) {
+        r = row.promo[0];
+        off = Math.round((1 - r[2] / row.r[2]) * 100);
+      }
+      return { group: row.g, name: row.n, r, off, desc: row.d };
+    }
   }
   return null;
 }
-const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>';
+const CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>';
 
 function won(v) {
   if (v === null || v === undefined) return '—';
@@ -276,6 +295,7 @@ export function setup(ctx) {
     if (lastId) placeRow(lastId, true, isBusy);
   }
   function queueScan() {
+    if (typeof updateChip === 'function') { try { updateChip(); } catch (e) {} }
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(scan);
@@ -386,27 +406,39 @@ export function setup(ctx) {
     closeModels();
     const tk = typicalTokens();
     const fx = 1350;
-    const rows = list.map((p) => {
+    const groups = new Map();
+    for (const p of list) {
       const info = modelInfo(p.model, p.provider);
-      const krw = info ? ((tk.inp * info.r[0] + tk.out * info.r[2]) / 1e6) * fx : null;
-      return `<button type="button" class="pr-m${p.id === activeId ? ' on' : ''}" data-id="${esc(p.id)}">
-        <span class="ck">${p.id === activeId ? CHECK : ''}</span>
-        <span class="bd">
-          <span class="t"><span>${esc(p.name || (info && info.name) || p.model)}</span>${info && info.tag ? `<em class="tag" style="font-style:normal">${esc(info.tag)}</em>` : ''}</span>
-          <span class="sub">${esc(info ? info.name : (p.model || p.provider || ''))}</span>
-          <span class="d">${esc(info ? info.desc : '단가표에 없는 모델이라 설명과 가격을 몰라요.')}</span>
-        </span>
-        <span class="pr"><b>${krw === null ? '—' : '약 ' + won(krw)}</b><small>답변 1번</small></span>
-      </button>`;
-    }).join('');
+      const g = info ? info.group : '기타';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push({ p, info });
+    }
+    const order = ['GEMINI', 'CLAUDE', 'DEEPSEEK', '기타'];
+    let html = '';
+    for (const g of order) {
+      const items = groups.get(g);
+      if (!items) continue;
+      html += `<div class="pr-mg">${esc(g)}</div>`;
+      for (const { p, info } of items) {
+        const krw = info ? ((tk.inp * info.r[0] + tk.out * info.r[2]) / 1e6) * fx : null;
+        const title = info ? info.name : (p.name || p.model);
+        html += `<button type="button" class="pr-m${p.id === activeId ? ' on' : ''}" data-id="${esc(p.id)}" data-name="${esc(title)}">
+          <span class="bd">
+            <span class="t"><b>${esc(title)}</b>${krw === null ? '' : ` <span class="p">· 약 ${won(krw)}</span>`}${info && info.off ? `<span class="off">${info.off}% 할인</span>` : ''}</span>
+            <span class="d">${esc(info ? info.desc : (p.model || '') + ' · 단가 정보가 없어요.')}</span>
+          </span>
+          <span class="ck">${p.id === activeId ? CHECK : ''}</span>
+        </button>`;
+      }
+    }
     modelsEl = ctx.dom.inject(document.body, `
 <div class="pr-sheet-wrap pr-models" role="dialog" aria-modal="true" aria-label="모델 선택">
   <button type="button" class="pr-sheet-close" aria-label="닫기"></button>
   <div class="pr-sheet">
-    <div class="pr-handle"></div>
-    <div class="pr-top"><span class="pr-title">모델</span></div>
-    <div class="pr-mlist">${rows}</div>
-    <p class="pr-note"><b>${tk.real ? '직전 답변 크기 기준 예상 금액' : '입력 1만 · 출력 2천 토큰 기준 예상 금액'}</b>캐시 할인 전 · 1달러 = 1,350원</p>
+    <div class="pr-drag"><div class="pr-handle"></div><div class="pr-top"><span class="pr-title">모델</span></div></div>
+    <div class="pr-mscroll">${html}
+      <p class="pr-note" style="margin:14px 0 6px">${tk.real ? '직전 답변 크기로 계산한 예상 금액' : '입력 1만 · 출력 2천 토큰 기준 예상 금액'} · 캐시 할인 전</p>
+    </div>
   </div>
 </div>`, 'beforeend');
     const closeBtn = modelsEl.querySelector('.pr-sheet-close');
@@ -414,25 +446,87 @@ export function setup(ctx) {
     closeBtn.addEventListener('touchmove', closeModels, { passive: true });
     closeBtn.addEventListener('wheel', closeModels, { passive: true });
     const panel = modelsEl.querySelector('.pr-sheet');
-    let y0 = 0, dy = 0;
-    panel.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; dy = 0; }, { passive: true });
-    panel.addEventListener('touchmove', (e) => { dy = e.touches[0].clientY - y0; if (dy > 0 && panel.scrollTop <= 0) panel.style.transform = `translateY(${dy}px)`; }, { passive: true });
-    panel.addEventListener('touchend', () => { if (dy > 80 && panel.scrollTop <= 0) closeModels(); else panel.style.transform = ''; });
-    modelsEl.querySelector('.pr-mlist').addEventListener('click', (e) => {
+    const scroller = modelsEl.querySelector('.pr-mscroll');
+    // Drag the sheet: up to expand, down to shrink or close. Works from the handle,
+    // or from the list when it is scrolled to the top.
+    let y0 = 0, h0 = 0, dragging = false, moved = 0;
+    const start = (y) => { y0 = y; h0 = panel.getBoundingClientRect().height; dragging = true; moved = 0; panel.style.transition = 'none'; };
+    const move = (y) => {
+      if (!dragging) return;
+      moved = y - y0;
+      const vh = window.innerHeight;
+      panel.style.height = Math.max(120, Math.min(vh * 0.94, h0 - moved)) + 'px';
+    };
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      panel.style.transition = '';
+      const vh = window.innerHeight;
+      const h = panel.getBoundingClientRect().height;
+      panel.style.height = '';
+      if (h < vh * 0.35 || moved > 160) { closeModels(); return; }
+      panel.classList.toggle('full', h > vh * 0.75);
+    };
+    const drag = modelsEl.querySelector('.pr-drag');
+    drag.addEventListener('touchstart', (e) => start(e.touches[0].clientY), { passive: true });
+    drag.addEventListener('touchmove', (e) => move(e.touches[0].clientY), { passive: true });
+    drag.addEventListener('touchend', end);
+    drag.addEventListener('mousedown', (e) => { start(e.clientY); const mm = (ev) => move(ev.clientY); const mu = () => { end(); window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); }; window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu); });
+    let ly = 0, fromTop = false;
+    scroller.addEventListener('touchstart', (e) => { ly = e.touches[0].clientY; fromTop = scroller.scrollTop <= 0; }, { passive: true });
+    scroller.addEventListener('touchmove', (e) => {
+      const y = e.touches[0].clientY;
+      if (!dragging && fromTop && y - ly > 8 && scroller.scrollTop <= 0) start(ly);
+      if (dragging) move(y);
+    }, { passive: true });
+    scroller.addEventListener('touchend', end);
+    scroller.addEventListener('click', (e) => {
+      if (Math.abs(moved) > 8) { moved = 0; return; }
       const b = e.target.closest && e.target.closest('.pr-m');
       if (!b) return;
       const id = b.getAttribute('data-id');
       if (id === activeId) { closeModels(); return; }
       if (busy()) { toast('답변을 쓰는 중에는 바꿀 수 없어요.'); return; }
-      const name = (b.querySelector('.t span') || {}).textContent || '';
+      const name = b.getAttribute('data-name') || '';
       closeModels();
       Promise.resolve()
         .then(() => (api.setActiveAcknowledged ? api.setActiveAcknowledged(id) : api.setActive(id)))
-        .then(() => toast(`${name}(으)로 바꿨어요.`))
+        .then(() => { toast(`${name}(으)로 바꿨어요.`); updateChip(); })
         .catch((err) => toast(String(err && err.message || err).includes('PERMISSION') ? '확장 권한에서 "generation"을 허용해 주세요.' : '바꾸지 못했어요.'));
     });
     return true;
   }
+
+  // Model chip at the right end of the composer icon row.
+  const SWAP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg>';
+  let chipEl = null;
+  function activeLabel() {
+    const api = ctx.connections;
+    if (!api || typeof api.list !== 'function') return null;
+    try {
+      const a = api.getActive && api.getActive();
+      const p = (api.list() || []).find((x) => x.id === (a && a.activeProfileId));
+      if (!p) return null;
+      const info = modelInfo(p.model, p.provider);
+      return info ? info.name.replace(/^(Gemini|Claude|DeepSeek)\s+/, '') : (p.name || p.model);
+    } catch (e) { return null; }
+  }
+  function updateChip() {
+    const label = activeLabel();
+    const mount = document.querySelector('[data-component="InputArea"] [data-spindle-mount="chat_actions"]');
+    if (!label || !mount) { if (chipEl && !chipEl.isConnected) chipEl = null; return; }
+    if (chipEl && chipEl.isConnected && chipEl.parentElement === mount) {
+      const sp = chipEl.querySelector('.pr-mchip span');
+      if (sp && sp.textContent !== label) sp.textContent = label;
+      return;
+    }
+    if (chipEl) { try { ctx.dom.uninject(chipEl); } catch (e) {} }
+    chipEl = ctx.dom.inject(mount, `<button type="button" class="pr-mchip" aria-label="모델 바꾸기"><span>${esc(label)}</span><i>${SWAP}</i></button>`, 'beforeend');
+    chipEl.style.display = 'contents';
+    chipEl.addEventListener('click', (e) => { e.stopPropagation(); openModels(); });
+  }
+  let connUnsub = null;
+  try { if (ctx.connections && ctx.connections.subscribe) connUnsub = ctx.connections.subscribe(() => updateChip()); } catch (e) {}
 
   // ── Reroll guard ──
   // The › arrow on the newest reply (and a long press on it) starts a paid generation.
@@ -587,6 +681,8 @@ export function setup(ctx) {
     closeSheet();
     closeConfirm();
     closeModels();
+    if (connUnsub) { try { connUnsub(); } catch (e) {} }
+    if (chipEl) { try { ctx.dom.uninject(chipEl); } catch (e) {} }
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('click', onClick, true);
     removeStyle(); removeFontStyle(); removeFontImport();
