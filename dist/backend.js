@@ -126,16 +126,17 @@ async function sendReceipts(chatId, userId, onlyMessageId) {
   }
 }
 
-async function applyTheme() {
+let themeVars = null;
+async function applyTheme(userId) {
   try {
+    if (themeVars) { await spindle.theme.apply({ variables: themeVars }, userId); return; }
     let vars = {};
     try {
       vars = await spindle.theme.generateVariables({ accent: { h: 224, s: 53, l: 40 }, mode: 'dark' });
     } catch (e) {
       vars = {};
     }
-    await spindle.theme.apply({
-      variables: Object.assign({}, vars, {
+    themeVars = Object.assign({}, vars, {
         '--lumiverse-primary': '#304D9C',
         '--lumiverse-bg': '#0A101B',
         '--lumiverse-card-bg': '#111D2D',
@@ -143,8 +144,8 @@ async function applyTheme() {
         '--lumiverse-prose-dialogue': '#E6EBF3',
         '--lumiverse-prose-italic': '#B9C5D6',
         '--lumiverse-danger': '#E8A3A3',
-      }),
     });
+    await spindle.theme.apply({ variables: themeVars }, userId);
   } catch (err) {
     spindle.log.warn('theme apply failed: ' + (err && err.message ? err.message : String(err)));
   }
@@ -172,6 +173,8 @@ spindle.on('MESSAGE_SWIPED', (payload, userId) => {
 spindle.onFrontendMessage(async (payload, userId) => {
   if (!payload || typeof payload !== 'object') return;
   if (payload.type === 'need_receipts') {
+    // The host does not replay theme overrides to a freshly loaded screen, so re-apply on every load.
+    applyTheme(userId);
     let chatId = payload.chatId;
     if (!chatId) {
       try { const active = await spindle.chats.getActive(); chatId = active && active.id; } catch (e) { chatId = null; }
