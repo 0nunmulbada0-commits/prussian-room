@@ -16,6 +16,20 @@ body{font-family:var(--lumiverse-font-family);}
 `;
 
 const STYLE = `
+/* Dock the composer to the bottom edge so nothing shows behind or around it */
+[data-component="InputArea"]{left:0 !important;right:0 !important;bottom:0 !important;border-radius:20px 20px 0 0 !important;padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
+[data-component="ScrollToBottom"]{background:#1C2D46 !important;border:0 !important;color:#B9C5D6 !important;box-shadow:none !important}
+/* Entry splash */
+.pr-splash{position:fixed;inset:0;z-index:2147483600;background:#0A101B;overflow:hidden;transition:opacity .6s ease}
+.pr-splash.out{opacity:0}
+.pr-sea{position:absolute;left:0;right:0;top:52%;height:420px;animation:prrise 3.4s cubic-bezier(.33,0,.2,1) forwards;opacity:0}
+.pr-lw{position:absolute;left:0;right:0;height:420px;overflow:hidden;opacity:0;animation:prlayer 3.4s cubic-bezier(.33,0,.2,1) forwards}
+.pr-lw svg{position:absolute;left:0;top:0;animation:prdrift linear infinite}
+@keyframes prdrift{from{transform:translateX(0)}to{transform:translateX(var(--p))}}
+@keyframes prrise{0%{opacity:0;transform:translateY(60px)}24%{opacity:1;transform:translateY(0)}62%{opacity:1;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes prlayer{0%{opacity:0}26%{opacity:1}62%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){.pr-lw svg{animation:none !important}}
+
 .pr-models .pr-sheet{height:62vh;max-height:none;padding-top:0;gap:0;transition:height .22s ease}
 .pr-models .pr-sheet.full{height:92vh}
 .pr-drag{flex:none;padding:12px 0 10px;cursor:grab;touch-action:none}
@@ -394,6 +408,69 @@ export function setup(ctx) {
 
 
 
+
+  // ── Entry splash: waves rise and fade, once per app launch. Tap to skip. ──
+  function playSplash() {
+    if (window.__prSplashPlayed) return;
+    window.__prSplashPlayed = true;
+    const layers = [
+      { top: 0, w: 780, a: 7, base: 20, fill: '#0E1B2E', stroke: '#3E5878', dur: 14, delay: 0.1 },
+      { top: 26, w: 1040, a: 9, base: 46, fill: '#12253D', stroke: '#5B7BC9', dur: 11, delay: 0.25 },
+      { top: 56, w: 1300, a: 11, base: 76, fill: '#152D4B', stroke: '#8FA3C4', dur: 9, delay: 0.4 },
+      { top: 90, w: 1560, a: 13, base: 110, fill: '#183457', stroke: '#B9C5D6', dur: 7.5, delay: 0.55 },
+    ];
+    const svgs = layers.map((L) => {
+      const period = L.w / 4;
+      let d = '';
+      for (let x = 0; x <= L.w; x += L.w / 64) {
+        const y = L.base + Math.sin((x / period) * Math.PI * 2) * (L.a / 2) * -1;
+        d += (d ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }
+      return `<div class="pr-lw" style="top:${L.top}px;animation-delay:${L.delay}s"><svg aria-hidden="true" width="${L.w}" height="420" viewBox="0 ${L.top} ${L.w} 420" style="animation-duration:${L.dur}s;--p:-${L.w / 2}px"><path d="${d} L${L.w} 520 L0 520 Z" fill="${L.fill}"></path><path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="1.4" stroke-linecap="round" opacity="0.85"></path></svg></div>`;
+    }).join('');
+    let el;
+    try { el = ctx.dom.inject(document.body, `<div class="pr-splash" aria-hidden="true"><div class="pr-sea">${svgs}</div></div>`, 'beforeend'); } catch (e) { return; }
+    const box = el.querySelector('.pr-splash');
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      if (box) box.classList.add('out');
+      setTimeout(() => { try { ctx.dom.uninject(el); } catch (e) {} }, 650);
+    };
+    if (box) box.addEventListener('click', finish);
+    setTimeout(finish, 3300);
+  }
+  playSplash();
+
+  // ── Block the sideways finger swipe that makes a new reply ──
+  // Swiping left on the newest reply's last version asks Lumiverse for a fresh (paid) reply.
+  // We let ordinary browsing between versions through and stop only that case.
+  let sw = null;
+  const swStart = (e) => {
+    if (e.touches.length !== 1) { sw = null; return; }
+    const card = e.target.closest && e.target.closest('[data-message-id]');
+    sw = card ? { card, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, dy: 0 } : null;
+  };
+  const swMove = (e) => {
+    if (!sw || e.touches.length !== 1) return;
+    sw.dx = e.touches[0].clientX - sw.x;
+    sw.dy = e.touches[0].clientY - sw.y;
+  };
+  const swEnd = (e) => {
+    const g = sw; sw = null;
+    if (!g) return;
+    if (!(Math.abs(g.dx) > Math.abs(g.dy) && Math.abs(g.dx) >= 10 && g.dx < 0)) return;
+    const counter = g.card.querySelector('[class*="_counter_"]');
+    const m = counter ? (counter.textContent || '').match(/(\d+)\s*\/\s*(\d+)/) : null;
+    const atLast = !m || m[1] === m[2];
+    if (!atLast) return;
+    e.stopPropagation();
+    toast('새 답변은 ↻ 버튼으로 만들어요.');
+  };
+  document.addEventListener('touchstart', swStart, { capture: true, passive: true });
+  document.addEventListener('touchmove', swMove, { capture: true, passive: true });
+  document.addEventListener('touchend', swEnd, { capture: true, passive: true });
+
   // ── Model picker (replaces Lumiverse's connection popup) ──
   let modelsEl = null;
   function closeModels() { if (modelsEl) { ctx.dom.uninject(modelsEl); modelsEl = null; } }
@@ -709,6 +786,9 @@ export function setup(ctx) {
     if (chipEl) { try { ctx.dom.uninject(chipEl); } catch (e) {} }
     if (plusEl) { try { ctx.dom.uninject(plusEl); } catch (e) {} }
     document.removeEventListener('pointerdown', onPointerDown, true);
+    document.removeEventListener('touchstart', swStart, true);
+    document.removeEventListener('touchmove', swMove, true);
+    document.removeEventListener('touchend', swEnd, true);
     document.removeEventListener('click', onClick, true);
     removeStyle(); removeFontStyle(); removeFontImport();
     ctx.dom.cleanup();

@@ -152,6 +152,9 @@ async function applyTheme(userId) {
         '--lumiverse-prose-dialogue': '#E6EBF3',
         '--lumiverse-prose-italic': '#B9C5D6',
         '--lumiverse-danger': '#E8A3A3',
+        '--lumiverse-primary-deep': '#1C2D46',
+        '--lumiverse-primary-deep-hover': '#22365A',
+        '--lumiverse-primary-deep-contrast': '#E6EBF3',
     });
     await spindle.theme.apply({ variables: themeVars }, userId);
   } catch (err) {
