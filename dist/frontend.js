@@ -38,7 +38,7 @@ const STYLE = `
 [data-component="InputArea"] [class*="_attachBtn_"]{display:none !important}
 [data-component="InputArea"] [class*="_inputRow_"]{align-items:center !important;gap:6px !important}
 [data-component="InputArea"] [class*="_inputWrapper_"]{background:transparent !important;box-shadow:none !important;min-height:44px !important;border-radius:0 !important}
-[data-component="InputArea"] [class*="_textarea_"],[data-component="InputArea"] [class*="_textareaMirror_"]{font-size:16px !important;line-height:1.5 !important;padding:10px 2px !important}
+[data-component="InputArea"] [class*="_textarea_"],[data-component="InputArea"] [class*="_textareaMirror_"]{font-size:16px !important;line-height:1.5 !important;padding:10px 2px !important;background:transparent !important;color:#E6EBF3 !important;-webkit-text-fill-color:#E6EBF3 !important}
 [data-component="InputArea"] [class*="_textarea_"]::placeholder{color:#5F7189 !important}
 [data-component="InputArea"] [class*="_sendBtn_"]:not([class*="_sendBtnStop_"]){width:40px !important;height:40px !important;border-radius:12px !important;background:#304D9C !important;box-shadow:none !important}
 [data-component="InputArea"]:has(textarea:placeholder-shown) [class*="_sendBtn_"]:not([class*="_sendBtnStop_"]){background:#1C2D46 !important;color:#899AAF !important}
