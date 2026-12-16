@@ -1,0 +1,67 @@
+diff --git a/src/llm/providers/google-response.ts b/src/llm/providers/google-response.ts
+index 7d903d9..ed70379 100644
+--- a/src/llm/providers/google-response.ts
++++ b/src/llm/providers/google-response.ts
+@@ -44,7 +44,13 @@ function parseGoogleChunk(data: any, replaySignatures: boolean): StreamChunk {
+       prompt_tokens: usage.promptTokenCount || 0,
+       completion_tokens: usage.candidatesTokenCount || 0,
+       total_tokens: usage.totalTokenCount || 0,
+-      ...(grounding ? { provider_raw: { groundingMetadata: grounding } } : {}),
++      ...(grounding || usage.cachedContentTokenCount || usage.thoughtsTokenCount ? { provider_raw: {
++        ...(grounding ? { groundingMetadata: grounding } : {}),
++        // Kept for cost receipts: cached input is billed at the cache rate and
++        // thinking tokens are billed as output but are not in candidatesTokenCount.
++        ...(usage.cachedContentTokenCount ? { cachedContentTokenCount: usage.cachedContentTokenCount } : {}),
++        ...(usage.thoughtsTokenCount ? { thoughtsTokenCount: usage.thoughtsTokenCount } : {}),
++      } } : {}),
+     } } : {}),
+   };
+ }
+diff --git a/src/routes/generate.routes.ts b/src/routes/generate.routes.ts
+index 6b70195..e23ec8c 100644
+--- a/src/routes/generate.routes.ts
++++ b/src/routes/generate.routes.ts
+@@ -4,6 +4,7 @@ import type { Context, Next } from "hono";
+ import * as svc from "../services/generate.service";
+ import * as breakdownSvc from "../services/breakdown.service";
+ import * as poolSvc from "../services/generation-pool.service";
++import { getActiveChatGeneration } from "../services/generation/active-generation-registry";
+ import * as summarizePoolSvc from "../services/summarize-pool.service";
+ import { getSummarizationPromptDefaults } from "../services/summarization-prompts.service";
+ import { eventBus } from "../ws/bus";
+@@ -23,11 +24,21 @@ async function localhostOnly(c: Context, next: Next) {
+ 
+ const app = new Hono();
+ 
+-function chatRoute(handler: (input: any) => Promise<any>, extras?: Record<string, string>) {
++function chatRoute(handler: (input: any) => Promise<any>, extras?: Record<string, string>, opts?: { rejectWhileBusy?: boolean }) {
+   return async (c: Context) => {
+     const userId = c.get("userId");
+     const body = await c.req.json();
+     if (!body.chat_id) return c.json({ error: "chat_id is required" }, 400);
++    // Duplicate-request guard: refuse a new generation while this chat already
++    // has one running, instead of aborting the running one (an aborted provider
++    // request can still be billed). Re-posting the same generationId (recovery)
++    // and an explicit replace_active=true keep the old behaviour.
++    if (opts?.rejectWhileBusy && body.replace_active !== true) {
++      const activeId = getActiveChatGeneration(userId, body.chat_id);
++      if (activeId && activeId !== body.generationId) {
++        return c.json({ error: "이 채팅은 이미 생성 중이에요. 끝나거나 중단한 뒤 다시 시도해 주세요.", code: "GENERATION_BUSY", generationId: activeId }, 409);
++      }
++    }
+     try {
+       const result = await handler({ ...body, userId, signal: c.req.raw.signal, ...extras });
+       return c.json(result);
+@@ -37,9 +48,9 @@ function chatRoute(handler: (input: any) => Promise<any>, extras?: Record<string
+   };
+ }
+ 
+-app.post("/", chatRoute(svc.startGeneration));
+-app.post("/regenerate", chatRoute(svc.startGeneration, { generation_type: "regenerate" }));
+-app.post("/continue", chatRoute(svc.startGeneration, { generation_type: "continue" }));
++app.post("/", chatRoute(svc.startGeneration, undefined, { rejectWhileBusy: true }));
++app.post("/regenerate", chatRoute(svc.startGeneration, { generation_type: "regenerate" }, { rejectWhileBusy: true }));
++app.post("/continue", chatRoute(svc.startGeneration, { generation_type: "continue" }, { rejectWhileBusy: true }));
+ app.post("/dry-run", chatRoute(svc.dryRunGeneration));
+ 
+ app.post("/stop", async (c) => {

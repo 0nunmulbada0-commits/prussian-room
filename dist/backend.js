@@ -1,0 +1,183 @@
+// Prussian Room — backend (runs in Lumiverse's Spindle worker; `spindle` is a global).
+// 1) Applies the Prussian / ultramarine / silver theme.
+// 2) Builds a KRW receipt for each assistant reply from the usage Lumiverse saves
+//    on the message (extra.usage, extra.generationMetrics) and sends it to the frontend.
+
+/* global spindle */
+
+const FX_KRW_PER_USD = 1350;
+
+// USD per 1M tokens: [input, cache read, output]. Longest/most specific keys first.
+// Sources: OpenRouter list (Gemini 4, 2026-12-16), ai.google.dev pricing,
+// platform.claude.com pricing, api-docs.deepseek.com pricing (peak rates).
+const PRICES = [
+  ['gemini-4-carbon', [4.0, 0.2, 20.0]],
+  ['gemini-4-argon', [4.0, 0.2, 20.0]],
+  ['gemini-4-neon', [3.0, 0.15, 15.0]],
+  ['gemini-4-hydrogen', [1.5, 0.075, 7.5]],
+  ['gemini-3.1-flash-lite', [0.25, 0.025, 1.5]],
+  ['gemini-3.1-pro', [2.0, 0.2, 12.0]],
+  ['gemini-3.5-flash', [1.5, 0.15, 9.0]],
+  ['gemini-3-flash', [0.5, 0.05, 3.0]],
+  ['gemini-2.5-flash-lite', [0.1, 0.01, 0.4]],
+  ['gemini-2.5-flash', [0.3, 0.03, 2.5]],
+  ['gemini-2.5-pro', [1.25, 0.125, 10.0]],
+  ['fable-5-2', [8.0, 0.2, 40.0]],
+  ['fable-5.2', [8.0, 0.2, 40.0]],
+  ['opus-5-5', [4.0, 0.2, 20.0]],
+  ['opus-5.5', [4.0, 0.2, 20.0]],
+  ['sonnet-5-5', [2.0, 0.1, 10.0]],
+  ['sonnet-5.5', [2.0, 0.1, 10.0]],
+  ['haiku-5-5', [0.1, 0.01, 0.5]],
+  ['haiku-5.5', [0.1, 0.01, 0.5]],
+  ['deepseek-v4-pro', [1.32, 0.044, 3.96]],
+  ['deepseek-v4.1-flash', [0.3, 0.006, 1.2]],
+  ['deepseek-flash', [0.3, 0.006, 1.2]],
+];
+
+function priceFor(model) {
+  if (!model) return null;
+  const m = String(model).toLowerCase();
+  for (const [key, p] of PRICES) if (m.includes(key)) return p;
+  return null;
+}
+
+function num(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+// Normalise provider-specific usage fields into one shape.
+function readUsage(extra) {
+  const u = extra && extra.usage;
+  if (!u) return null;
+  const raw = u.provider_raw || {};
+  const input = num(u.prompt_tokens);
+  const output = num(u.completion_tokens);
+  const cached = num(
+    (raw.prompt_tokens_details && raw.prompt_tokens_details.cached_tokens) ||
+    (raw.input_tokens_details && raw.input_tokens_details.cached_tokens) ||
+    raw.cache_read_input_tokens ||
+    raw.cachedContentTokenCount ||
+    raw.prompt_cache_hit_tokens ||
+    0
+  );
+  // Gemini reports thinking separately from candidatesTokenCount; it is billed as output.
+  const extraThinking = num(raw.thoughtsTokenCount);
+  const reasoning = num(
+    (raw.completion_tokens_details && raw.completion_tokens_details.reasoning_tokens) ||
+    (raw.output_tokens_details && raw.output_tokens_details.reasoning_tokens) ||
+    extraThinking
+  );
+  const providerCostUsd = typeof raw.cost === 'number' ? raw.cost : null; // OpenRouter
+  return { input, output: output + extraThinking, cached: Math.min(cached, input), reasoning, providerCostUsd };
+}
+
+function buildReceipt(msg) {
+  if (!msg || msg.is_user) return null;
+  const extra = msg.extra || {};
+  const usage = readUsage(extra);
+  if (!usage) return null;
+  const gm = extra.generationMetrics || {};
+  const model = gm.model || extra.model || '';
+  const p = priceFor(model);
+  let costUsd = null;
+  let fullUsd = null;
+  let source = 'none';
+  if (usage.providerCostUsd !== null) {
+    costUsd = usage.providerCostUsd;
+    source = 'provider';
+  }
+  if (p) {
+    const est = ((usage.input - usage.cached) * p[0] + usage.cached * p[1] + usage.output * p[2]) / 1e6;
+    fullUsd = (usage.input * p[0] + usage.output * p[2]) / 1e6;
+    if (costUsd === null) { costUsd = est; source = 'table'; }
+  }
+  return {
+    messageId: msg.id,
+    model,
+    provider: gm.provider || '',
+    inputTokens: usage.input,
+    cachedTokens: usage.cached,
+    outputTokens: usage.output,
+    reasoningTokens: usage.reasoning,
+    durationMs: num(gm.durationMs),
+    ttftMs: num(gm.ttft),
+    costKrw: costUsd === null ? null : costUsd * FX_KRW_PER_USD,
+    fullKrw: fullUsd === null ? null : fullUsd * FX_KRW_PER_USD,
+    source,
+    fx: FX_KRW_PER_USD,
+  };
+}
+
+async function sendReceipts(chatId, userId, onlyMessageId) {
+  if (!chatId) return;
+  try {
+    const messages = await spindle.chat.getMessages(chatId);
+    const receipts = [];
+    for (const m of messages) {
+      if (onlyMessageId && m.id !== onlyMessageId) continue;
+      const r = buildReceipt(m);
+      if (r) receipts.push(r);
+    }
+    spindle.sendToFrontend({ type: 'receipts', chatId, receipts, replace: !onlyMessageId }, userId);
+  } catch (err) {
+    spindle.log.warn('receipt read failed: ' + (err && err.message ? err.message : String(err)));
+  }
+}
+
+async function applyTheme() {
+  try {
+    let vars = {};
+    try {
+      vars = await spindle.theme.generateVariables({ accent: { h: 224, s: 53, l: 40 }, mode: 'dark' });
+    } catch (e) {
+      vars = {};
+    }
+    await spindle.theme.apply({
+      variables: Object.assign({}, vars, {
+        '--lumiverse-primary': '#304D9C',
+        '--lumiverse-bg': '#0A101B',
+        '--lumiverse-card-bg': '#111D2D',
+        '--lumiverse-text': '#E6EBF3',
+        '--lumiverse-prose-dialogue': '#E6EBF3',
+        '--lumiverse-prose-italic': '#B9C5D6',
+        '--lumiverse-danger': '#E8A3A3',
+      }),
+    });
+  } catch (err) {
+    spindle.log.warn('theme apply failed: ' + (err && err.message ? err.message : String(err)));
+  }
+}
+
+applyTheme();
+
+// Usage and metrics are written just after GENERATION_ENDED; read a moment later.
+spindle.on('GENERATION_ENDED', (payload, userId) => {
+  if (!payload || payload.error || !payload.chatId) return;
+  const chatId = payload.chatId;
+  const messageId = payload.messageId;
+  setTimeout(() => sendReceipts(chatId, userId, messageId), 1500);
+  setTimeout(() => sendReceipts(chatId, userId, messageId), 5000);
+});
+
+spindle.on('CHAT_SWITCHED', (payload, userId) => {
+  if (payload && payload.chatId) sendReceipts(payload.chatId, userId);
+});
+
+spindle.on('MESSAGE_SWIPED', (payload, userId) => {
+  if (payload && payload.chatId && payload.message) sendReceipts(payload.chatId, userId, payload.message.id);
+});
+
+spindle.onFrontendMessage(async (payload, userId) => {
+  if (!payload || typeof payload !== 'object') return;
+  if (payload.type === 'need_receipts') {
+    let chatId = payload.chatId;
+    if (!chatId) {
+      try { const active = await spindle.chats.getActive(); chatId = active && active.id; } catch (e) { chatId = null; }
+    }
+    sendReceipts(chatId, userId);
+  }
+});
+
+spindle.log.info('Prussian Room backend loaded');

@@ -1,0 +1,18 @@
+{
+  "version": "0.1.0",
+  "name": "Prussian Room",
+  "identifier": "prussian_room",
+  "author": "recto",
+  "github": "https://github.com/0nunmulbada0-commits/prussian-room",
+  "homepage": "https://github.com/0nunmulbada0-commits/prussian-room",
+  "description": "프러시안 블루·울트라마린·은색 테마와, 답변마다 원화 영수증(토큰·캐시·시간·비용)을 붙여 주는 채팅방 개편 1단계.",
+  "permissions": [
+    "app_manipulation",
+    "chat_mutation",
+    "chats",
+    "generation"
+  ],
+  "entry_backend": "dist/backend.js",
+  "entry_frontend": "dist/frontend.js",
+  "minimum_lumiverse_version": "1.2.5"
+}
