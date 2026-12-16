@@ -194,7 +194,10 @@ spindle.onFrontendMessage(async (payload, userId) => {
       spindle.sendToFrontend({ type: 'drawn', url: res.mediaUrl || res.imageUrl, prompt: res.prompt }, userId);
     } catch (err) {
       const m = String(err && err.message || err);
-      spindle.sendToFrontend({ type: 'drawn', error: m.includes('PERMISSION') ? '확장 권한에서 "image_gen"을 허용해 주세요.' : m }, userId);
+      let msg = m;
+      if (m.includes('PERMISSION')) msg = '확장 권한에서 "image_gen"을 허용해 주세요.';
+      else if (/No image generation connection/i.test(m)) msg = '그림 연결이 아직 없어요. 설정 → 그림 생성 연결(Image Gen Connections)에서 NovelAI 연결을 만들고 선택해 주세요.';
+      spindle.sendToFrontend({ type: 'drawn', error: msg }, userId);
     }
     return;
   }
