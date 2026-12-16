@@ -17,8 +17,9 @@ body{font-family:var(--lumiverse-font-family);}
 
 const STYLE = `
 /* Floating edge tabs move into the header (only once our header buttons exist) */
-html.pr-hdr [class*="_drawerTab_"],html.pr-hdr [class*="_portraitTab_"]{display:none !important}
-.pr-hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;color:#899AAF;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* keep their layout space (the drawer is positioned against its tab), just hide them */
+html.pr-hdr [class*="_drawerTab_"],html.pr-hdr [class*="_portraitTab_"]{visibility:hidden !important;pointer-events:none !important}
+.pr-hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:32px;height:32px;border-radius:8px;color:#899AAF;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pr-hbtn:active{background:#1C2D46}
 
 [data-message-id] [class*="_controls_"]:has(> [class*="_counter_"]){display:none !important}
@@ -718,7 +719,8 @@ export function setup(ctx) {
   const HDR_PORTRAIT = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg>';
   let hdrEl = null;
   function updateHeader() {
-    const mount = document.querySelector('[data-spindle-mount="chat_header_right"]');
+    // Sit next to Lumiverse's own header icons (select / jump to top / list).
+    const mount = document.querySelector('[class*="_nativeDockActions_"]');
     const drawerTab = document.querySelector('[class*="_drawerTab_"]');
     const portraitTab = document.querySelector('[class*="_portraitTab_"]');
     if (!mount || (!drawerTab && !portraitTab)) { document.documentElement.classList.remove('pr-hdr'); return; }
