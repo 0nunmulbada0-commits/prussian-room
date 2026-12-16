@@ -16,6 +16,11 @@ body{font-family:var(--lumiverse-font-family);}
 `;
 
 const STYLE = `
+/* Floating edge tabs move into the header (only once our header buttons exist) */
+html.pr-hdr [class*="_drawerTab_"],html.pr-hdr [class*="_portraitTab_"]{display:none !important}
+.pr-hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;color:#899AAF;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-hbtn:active{background:#1C2D46}
+
 [data-message-id] [class*="_controls_"]:has(> [class*="_counter_"]){display:none !important}
 .pr-pager{display:inline-flex;align-items:center;gap:0;margin-left:4px}
 .pr-pager button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:28px;height:44px;color:#B9C5D6;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -363,7 +368,7 @@ export function setup(ctx) {
     if (lastId) placeRow(lastId, true, isBusy);
   }
   function queueScan() {
-    if (typeof updateChip === 'function') { try { updateChip(); updatePlus(); } catch (e) {} }
+    if (typeof updateChip === 'function') { try { updateChip(); updatePlus(); updateHeader(); } catch (e) {} }
     if (scanQueued) return;
     scanQueued = true;
     requestAnimationFrame(scan);
@@ -708,6 +713,30 @@ export function setup(ctx) {
       if (a) a.click(); // opens Lumiverse's own file picker
     });
   }
+  // Header buttons that stand in for the floating edge tabs.
+  const HDR_DRAWER = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"></path><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path></svg>';
+  const HDR_PORTRAIT = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path></svg>';
+  let hdrEl = null;
+  function updateHeader() {
+    const mount = document.querySelector('[data-spindle-mount="chat_header_right"]');
+    const drawerTab = document.querySelector('[class*="_drawerTab_"]');
+    const portraitTab = document.querySelector('[class*="_portraitTab_"]');
+    if (!mount || (!drawerTab && !portraitTab)) { document.documentElement.classList.remove('pr-hdr'); return; }
+    const want = (drawerTab ? 'd' : '') + (portraitTab ? 'p' : '');
+    if (hdrEl && hdrEl.isConnected && hdrEl.parentElement === mount && hdrEl.getAttribute('data-want') === want) return;
+    if (hdrEl) { try { ctx.dom.uninject(hdrEl); } catch (e) {} }
+    hdrEl = ctx.dom.inject(mount, `${portraitTab ? `<button type="button" class="pr-hbtn" data-h="portrait" aria-label="캐릭터 초상화">${HDR_PORTRAIT}</button>` : ''}${drawerTab ? `<button type="button" class="pr-hbtn" data-h="drawer" aria-label="메뉴 열기">${HDR_DRAWER}</button>` : ''}`, 'beforeend');
+    hdrEl.style.display = 'contents';
+    hdrEl.setAttribute('data-want', want);
+    hdrEl.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-h]');
+      if (!b) return;
+      e.stopPropagation();
+      const t = document.querySelector(b.getAttribute('data-h') === 'drawer' ? '[class*="_drawerTab_"]' : '[class*="_portraitTab_"]');
+      if (t) t.click();
+    });
+    document.documentElement.classList.add('pr-hdr');
+  }
   let connUnsub = null;
   try { if (ctx.connections && ctx.connections.subscribe) connUnsub = ctx.connections.subscribe(() => updateChip()); } catch (e) {}
 
@@ -879,6 +908,8 @@ export function setup(ctx) {
     if (connUnsub) { try { connUnsub(); } catch (e) {} }
     if (chipEl) { try { ctx.dom.uninject(chipEl); } catch (e) {} }
     if (plusEl) { try { ctx.dom.uninject(plusEl); } catch (e) {} }
+    if (hdrEl) { try { ctx.dom.uninject(hdrEl); } catch (e) {} }
+    document.documentElement.classList.remove('pr-hdr');
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('touchstart', swStart, true);
     document.removeEventListener('touchmove', swMove, true);
