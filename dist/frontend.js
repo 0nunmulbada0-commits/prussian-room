@@ -16,6 +16,13 @@ body{font-family:var(--lumiverse-font-family);}
 `;
 
 const STYLE = `
+/* Composer toolbar: fewer, bigger, easier-to-hit icons */
+[class*="_actionBar_"]{gap:6px !important;align-items:center}
+[class*="_actionBar_"] [class*="_actionBtn_"]{width:44px !important;height:44px !important;flex:0 0 44px !important;border-radius:12px !important}
+[class*="_actionBar_"] [class*="_actionBtn_"] svg{width:22px !important;height:22px !important}
+[class*="_actionBar_"] [class*="_actionDivider_"]{height:20px !important;margin:0 4px !important}
+.pr-send-preview{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:#0F1A2B;color:#E6EBF3;font-size:15px;line-height:1.6;max-height:30vh;overflow:auto;white-space:pre-wrap;word-break:keep-all;overflow-wrap:break-word}
+
 .pr-confirm .pr-sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom));}
 .pr-btns{display:flex;gap:10px;margin-top:14px;}
 .pr-btns button{flex:1;min-height:48px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:600;}
@@ -372,11 +379,27 @@ export function setup(ctx) {
     const id = msgEl ? msgEl.getAttribute('data-message-id') : null;
     confirmThen(id, '새 답변을 만들까요?', '지금 답변은 그대로 남아요.', '새로 만들기', () => { lock(8000); clickHost(btn); });
   }
-  // Lumiverse's own composer buttons (↻ regenerate, ↵ continue, ■ stop) get the same confirm.
+  function isSendButton(btn) {
+    return /(^|\s)_sendBtn_/.test(btn.className || '') && !/_sendBtnStop_/.test(btn.className || '');
+  }
+  function askSend(btn) {
+    const box = btn.closest('form') || btn.closest('[class*="_container_"]') || document;
+    const ta = box.querySelector('textarea') || document.querySelector('textarea');
+    const text = ta ? String(ta.value || '').trim() : '';
+    const last = lastMessageInfo();
+    const lastId = last && !last.isUser ? last.id : null;
+    confirmThen(lastId, '보낼까요?', text ? '보내면 바로 답변을 만들기 시작해요.' : '빈 메시지라 바로 다음 답변을 만들어요.', '보내기', () => { lock(8000); clickHost(btn); });
+    if (text && confirmEl) {
+      const p = confirmEl.querySelector('.pr-confirm-msg');
+      if (p) p.insertAdjacentHTML('afterend', `<div class="pr-send-preview">${esc(text.length > 400 ? text.slice(0, 400) + '…' : text)}</div>`);
+    }
+  }
+  // Lumiverse's own composer buttons (↻ regenerate, ↵ continue, ■ stop, send) get the same confirm.
   function hostComposerAction(target) {
     const btn = target && target.closest && target.closest('button');
     if (!btn) return null;
     if (/_sendBtnStop_/.test(btn.className)) return { btn, kind: 'stop' };
+    if (isSendButton(btn)) return { btn, kind: 'send' };
     if (!/_actionBtn_/.test(btn.className)) return null;
     if (btn.querySelector('svg.lucide-rotate-cw')) return { btn, kind: 'regen' };
     if (btn.querySelector('svg.lucide-corner-down-left')) return { btn, kind: 'cont' };
@@ -384,7 +407,9 @@ export function setup(ctx) {
   }
   const onPointerDown = (e) => {
     // Long press on › makes a background reply; turn that off entirely.
-    if (swipeNext(e.target)) { e.stopPropagation(); }
+    if (swipeNext(e.target)) { e.stopPropagation(); return; }
+    const b = e.target && e.target.closest && e.target.closest('button');
+    if (b && isSendButton(b)) e.stopPropagation();
   };
   const onClick = (e) => {
     if (bypass) return;
@@ -395,6 +420,7 @@ export function setup(ctx) {
       const last = lastMessageInfo();
       const lastId = last && !last.isUser ? last.id : null;
       if (host.kind === 'stop') askStop();
+      else if (host.kind === 'send') askSend(host.btn);
       else if (host.kind === 'regen') confirmThen(lastId, '다시 생성할까요?', '지금 답변 옆에 새 답변이 하나 더 생겨요.', '다시 생성', () => { lock(8000); clickHost(host.btn); });
       else confirmThen(lastId, '이어서 쓸까요?', '지금 답변 뒤에 내용을 더 붙여요.', '이어쓰기', () => { lock(8000); clickHost(host.btn); });
       return;
