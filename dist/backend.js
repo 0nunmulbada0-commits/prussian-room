@@ -183,6 +183,20 @@ spindle.on('MESSAGE_SWIPED', (payload, userId) => {
 
 spindle.onFrontendMessage(async (payload, userId) => {
   if (!payload || typeof payload !== 'object') return;
+  if (payload.type === 'draw') {
+    try {
+      if (!spindle.imageGen || typeof spindle.imageGen.generateNative !== 'function') throw new Error('이 루미버스 버전은 확장에서 그림 그리기를 지원하지 않아요.');
+      const active = await spindle.chats.getActive();
+      if (!active || !active.id) throw new Error('열려 있는 채팅을 찾지 못했어요.');
+      const res = await spindle.imageGen.generateNative({ chat_id: active.id, promptMode: 'scene', includeDataUrl: false, userId });
+      if (!res || !res.generated) throw new Error(res && res.reason ? '그리지 못했어요: ' + res.reason : '그리지 못했어요.');
+      spindle.sendToFrontend({ type: 'drawn', url: res.mediaUrl || res.imageUrl, prompt: res.prompt }, userId);
+    } catch (err) {
+      const m = String(err && err.message || err);
+      spindle.sendToFrontend({ type: 'drawn', error: m.includes('PERMISSION') ? '확장 권한에서 "image_gen"을 허용해 주세요.' : m }, userId);
+    }
+    return;
+  }
   if (payload.type === 'need_receipts') {
     // The host does not replay theme overrides to a freshly loaded screen, so re-apply on every load.
     applyTheme(userId);

@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "name": "Prussian Room",
   "identifier": "prussian_room",
   "author": "recto",
@@ -10,7 +10,8 @@
     "app_manipulation",
     "chat_mutation",
     "chats",
-    "generation"
+    "generation",
+    "image_gen"
   ],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js",

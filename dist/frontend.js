@@ -16,15 +16,27 @@ body{font-family:var(--lumiverse-font-family);}
 `;
 
 const STYLE = `
+[data-message-id] [class*="_controls_"]:has(> [class*="_counter_"]){display:none !important}
+.pr-pager{display:inline-flex;align-items:center;gap:0;margin-left:4px}
+.pr-pager button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:28px;height:44px;color:#B9C5D6;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-pager button[disabled]{opacity:.3;pointer-events:none}
+.pr-pager span{min-width:28px;text-align:center;font:500 13px/1 'Noto Sans KR',system-ui,sans-serif;color:#899AAF;font-variant-numeric:tabular-nums}
+.pr-act{width:38px !important}
+.pr-chip{white-space:nowrap !important;flex:none !important}
+.pr-acts{min-width:0;flex-wrap:nowrap}
+.pr-draw-img{display:block;width:100%;border-radius:14px;margin-top:6px;background:#0F1A2B}
+.pr-drawing{display:flex;align-items:center;justify-content:center;height:220px;border-radius:14px;background:#0F1A2B;color:#899AAF;font-size:14px}
+
 /* Dock the composer to the bottom edge so nothing shows behind or around it */
 [data-component="InputArea"]{left:0 !important;right:0 !important;bottom:0 !important;border-radius:20px 20px 0 0 !important;padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
 [data-component="ScrollToBottom"]{background:#1C2D46 !important;border:0 !important;color:#B9C5D6 !important;box-shadow:none !important}
 /* Entry splash */
-.pr-splash{position:fixed;inset:0;z-index:2147483600;background:#0A101B;overflow:hidden;transition:opacity .6s ease}
+.pr-splash{position:fixed;inset:0;z-index:2147483600;background:#0A101B;overflow:hidden;transition:opacity .6s ease;animation:prfadein .18s ease-out}
+@keyframes prfadein{from{opacity:0}to{opacity:1}}
 .pr-splash.out{opacity:0}
-.pr-sea{position:absolute;left:0;right:0;top:52%;height:420px;animation:prrise 3.4s cubic-bezier(.33,0,.2,1) forwards;opacity:0}
-.pr-lw{position:absolute;left:0;right:0;height:420px;overflow:hidden;opacity:0;animation:prlayer 3.4s cubic-bezier(.33,0,.2,1) forwards}
-.pr-lw svg{position:absolute;left:0;top:0;animation:prdrift linear infinite}
+.pr-sea{position:absolute;left:0;right:0;top:56%;bottom:0;animation:prrise 3.4s cubic-bezier(.33,0,.2,1) forwards;opacity:0}
+.pr-lw{position:absolute;left:0;right:0;bottom:-40px;overflow:hidden;opacity:0;animation:prlayer 3.4s cubic-bezier(.33,0,.2,1) forwards}
+.pr-lw svg{position:absolute;left:0;top:0;height:100%;animation:prdrift linear infinite}
 @keyframes prdrift{from{transform:translateX(0)}to{transform:translateX(var(--p))}}
 @keyframes prrise{0%{opacity:0;transform:translateY(60px)}24%{opacity:1;transform:translateY(0)}62%{opacity:1;transform:translateY(-6px)}100%{opacity:0;transform:translateY(-14px)}}
 @keyframes prlayer{0%{opacity:0}26%{opacity:1}62%{opacity:1}100%{opacity:0}}
@@ -129,6 +141,9 @@ const ICON = {
   regen: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"></path><path d="M20 4v4h-4"></path></svg>',
   cont: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h12"></path><path d="M13 7l5 5-5 5"></path></svg>',
   copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg>',
+  draw: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M21 16l-5-5-9 9"></path></svg>',
+  prev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>',
+  next: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>',
   stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg>',
 };
 
@@ -252,10 +267,24 @@ export function setup(ctx) {
     else toast('이 기기에서는 복사가 지원되지 않아요.');
   }
 
+  function nativeSwipe(messageId) {
+    const el = ctx.dom.findMessageElement ? ctx.dom.findMessageElement(messageId) : null;
+    const counter = el && el.querySelector('[class*="_controls_"] > [class*="_counter_"]');
+    if (!counter) return null;
+    const box = counter.parentElement;
+    const buttons = box.querySelectorAll(':scope > button');
+    const m = (counter.textContent || '').match(/(\d+)\s*\/\s*(\d+)/);
+    if (!m || buttons.length < 2) return null;
+    return { cur: +m[1], total: +m[2], prev: buttons[0], next: buttons[buttons.length - 1] };
+  }
   // One row per message: actions on the left (newest reply only), price on the right.
   function rowHtml(messageId, isLast, isBusy) {
     const r = receipts.get(messageId);
     let left = '';
+    const sw = nativeSwipe(messageId);
+    const pager = sw && sw.total > 1
+      ? `<span class="pr-pager"><button type="button" data-act="prev" aria-label="이전 답변"${sw.prev.disabled ? ' disabled' : ''}>${ICON.prev}</button><span>${sw.cur}/${sw.total}</span><button type="button" data-act="next" aria-label="다음 답변"${sw.next.disabled ? ' disabled' : ''}>${ICON.next}</button></span>`
+      : '';
     if (isLast) {
       left = isBusy
         ? (hostStopButton()
@@ -265,7 +294,11 @@ export function setup(ctx) {
             <button type="button" class="pr-act" data-act="regen" aria-label="다시 생성">${ICON.regen}</button>
             <button type="button" class="pr-act" data-act="cont" aria-label="이어쓰기">${ICON.cont}</button>
             <button type="button" class="pr-act" data-act="copy" aria-label="복사">${ICON.copy}</button>
+            <button type="button" class="pr-act" data-act="draw" aria-label="삽화 그리기">${ICON.draw}</button>
+            ${pager}
           </div>`;
+    } else if (pager) {
+      left = `<div class="pr-acts">${pager}</div>`;
     }
     const chip = r ? `<button type="button" class="pr-chip" data-act="receipt" aria-label="영수증 보기">${esc(r.costKrw === null ? n(r.outputTokens) + '토큰' : won(r.costKrw))}${RECEIPT_ICON}</button>` : '';
     if (!left && !chip) return '';
@@ -274,7 +307,8 @@ export function setup(ctx) {
 
   function placeRow(messageId, isLast, isBusy) {
     const r = receipts.get(messageId);
-    const sig = `${r ? r.costKrw : 'x'}|${isLast ? 1 : 0}|${isLast && isBusy ? (hostStopButton() ? 2 : 1) : 0}`;
+    const swp = nativeSwipe(messageId);
+    const sig = `${swp ? swp.cur + '/' + swp.total + (swp.next.disabled ? 'd' : '') : '-'}|${r ? r.costKrw : 'x'}|${isLast ? 1 : 0}|${isLast && isBusy ? (hostStopButton() ? 2 : 1) : 0}`;
     const old = chips.get(messageId);
     if (old && old.isConnected && old.getAttribute('data-sig') === sig) return;
     if (old) { try { ctx.dom.uninject(old); } catch (e) {} chips.delete(messageId); }
@@ -295,6 +329,13 @@ export function setup(ctx) {
         else if (act === 'regen') confirmThen(messageId, '다시 생성할까요?', '지금 답변 옆에 새 답변이 하나 더 생겨요.', '다시 생성', () => runCommand('action-regenerate'));
         else if (act === 'cont') confirmThen(messageId, '이어서 쓸까요?', '지금 답변 뒤에 내용을 더 붙여요.', '이어쓰기', () => runCommand('action-continue'));
         else if (act === 'stop') askStop();
+        else if (act === 'prev' || act === 'next') {
+          const sw = nativeSwipe(messageId);
+          const b = sw && (act === 'prev' ? sw.prev : sw.next);
+          // Goes through the same click guard as Lumiverse's own arrows (asks before a paid reply).
+          if (b && !b.disabled) b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        }
+        else if (act === 'draw') askDraw();
       });
       chips.set(messageId, wrap);
     } catch (err) {
@@ -311,9 +352,14 @@ export function setup(ctx) {
     lastStopSeen = !!hostStopButton();
     const isBusy = busy();
     for (const [id, w] of chips) {
-      if (!w.isConnected || (id !== lastId && !receipts.has(id))) { try { ctx.dom.uninject(w); } catch (e) {} chips.delete(id); }
+      if (!w.isConnected || (id !== lastId && !receipts.has(id) && !nativeSwipe(id))) { try { ctx.dom.uninject(w); } catch (e) {} chips.delete(id); }
     }
     for (const id of receipts.keys()) placeRow(id, id === lastId, isBusy);
+    for (const c of document.querySelectorAll('[data-message-id] [class*="_controls_"] > [class*="_counter_"]')) {
+      const host = c.closest('[data-message-id]');
+      const id = host && host.getAttribute('data-message-id');
+      if (id && id !== lastId && !receipts.has(id)) placeRow(id, false, false);
+    }
     if (lastId) placeRow(lastId, true, isBusy);
   }
   function queueScan() {
@@ -409,24 +455,60 @@ export function setup(ctx) {
 
 
 
+  // ── Illustration via the image connection set up in Lumiverse (e.g. NovelAI) ──
+  let drawing = false;
+  let drawEl = null;
+  function closeDraw() { if (drawEl) { ctx.dom.uninject(drawEl); drawEl = null; } }
+  function drawSheet(inner) {
+    closeDraw();
+    drawEl = ctx.dom.inject(document.body, `
+<div class="pr-sheet-wrap" role="dialog" aria-modal="true" aria-label="삽화">
+  <button type="button" class="pr-sheet-close" aria-label="닫기"></button>
+  <div class="pr-sheet">
+    <div class="pr-handle"></div>
+    <div class="pr-top"><span class="pr-title">삽화</span></div>
+    ${inner}
+  </div>
+</div>`, 'beforeend');
+    const c = drawEl.querySelector('.pr-sheet-close');
+    c.addEventListener('click', closeDraw);
+    c.addEventListener('touchmove', closeDraw, { passive: true });
+  }
+  function askDraw() {
+    if (drawing) { toast('이미 그리는 중이에요.'); return; }
+    confirmThen(null, '지금 장면을 그릴까요?', '루미버스에 연결한 그림 모델(NovelAI 등)로 그려요. Anlas 같은 그림 이용료가 쓰일 수 있어요.', '그리기', () => {
+      drawing = true;
+      drawSheet('<div class="pr-drawing">그리는 중… 창을 닫아도 계속 그려요</div>');
+      ctx.sendToBackend({ type: 'draw' });
+    }, true);
+  }
   // ── Entry splash: waves rise and fade, once per app launch. Tap to skip. ──
   function playSplash() {
     if (window.__prSplashPlayed) return;
     window.__prSplashPlayed = true;
+    // Extensions load after the app draws. If we're late, a splash would cover a
+    // screen the user is already using, so skip it.
+    if (typeof performance !== 'undefined' && performance.now() > 4000) return;
+    const vw = Math.max(320, window.innerWidth || 390);
+    const vh = Math.max(480, window.innerHeight || 844);
     const layers = [
-      { top: 0, w: 780, a: 7, base: 20, fill: '#0E1B2E', stroke: '#3E5878', dur: 14, delay: 0.1 },
-      { top: 26, w: 1040, a: 9, base: 46, fill: '#12253D', stroke: '#5B7BC9', dur: 11, delay: 0.25 },
-      { top: 56, w: 1300, a: 11, base: 76, fill: '#152D4B', stroke: '#8FA3C4', dur: 9, delay: 0.4 },
-      { top: 90, w: 1560, a: 13, base: 110, fill: '#183457', stroke: '#B9C5D6', dur: 7.5, delay: 0.55 },
+      { top: 0, period: 200, a: 6, fill: '#0E1B2E', stroke: '#3E5878', speed: 18, delay: 0.05 },
+      { top: 30, period: 260, a: 8, fill: '#12253D', stroke: '#5B7BC9', speed: 24, delay: 0.2 },
+      { top: 64, period: 320, a: 10, fill: '#152D4B', stroke: '#8FA3C4', speed: 30, delay: 0.35 },
+      { top: 102, period: 380, a: 12, fill: '#183457', stroke: '#B9C5D6', speed: 38, delay: 0.5 },
     ];
+    const H = vh; // tall enough to reach the bottom edge
     const svgs = layers.map((L) => {
-      const period = L.w / 4;
+      const w = Math.ceil((vw + L.period * 2) / L.period) * L.period; // whole periods => seamless drift
+      const base = 14;
       let d = '';
-      for (let x = 0; x <= L.w; x += L.w / 64) {
-        const y = L.base + Math.sin((x / period) * Math.PI * 2) * (L.a / 2) * -1;
+      const step = L.period / 24;
+      for (let x = 0; x <= w + 0.01; x += step) {
+        const y = base - Math.sin((x / L.period) * Math.PI * 2) * (L.a / 2);
         d += (d ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
       }
-      return `<div class="pr-lw" style="top:${L.top}px;animation-delay:${L.delay}s"><svg aria-hidden="true" width="${L.w}" height="420" viewBox="0 ${L.top} ${L.w} 420" style="animation-duration:${L.dur}s;--p:-${L.w / 2}px"><path d="${d} L${L.w} 520 L0 520 Z" fill="${L.fill}"></path><path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="1.4" stroke-linecap="round" opacity="0.85"></path></svg></div>`;
+      const dur = (L.period / L.speed).toFixed(2);
+      return `<div class="pr-lw" style="top:${L.top}px;animation-delay:${L.delay}s"><svg aria-hidden="true" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" style="width:${w}px;animation-duration:${dur}s;--p:-${L.period}px"><path d="${d} L${w} ${H} L0 ${H} Z" fill="${L.fill}"></path><path d="${d}" fill="none" stroke="${L.stroke}" stroke-width="1.3" stroke-linecap="round" opacity="0.8"></path></svg></div>`;
     }).join('');
     let el;
     try { el = ctx.dom.inject(document.body, `<div class="pr-splash" aria-hidden="true"><div class="pr-sea">${svgs}</div></div>`, 'beforeend'); } catch (e) { return; }
@@ -438,7 +520,7 @@ export function setup(ctx) {
       setTimeout(() => { try { ctx.dom.uninject(el); } catch (e) {} }, 650);
     };
     if (box) box.addEventListener('click', finish);
-    setTimeout(finish, 3300);
+    setTimeout(finish, 3200);
   }
   playSplash();
 
@@ -635,11 +717,13 @@ export function setup(ctx) {
   let bypass = false;
   let confirmEl = null;
   function swipeNext(target) {
-    const btn = target && target.closest && target.closest('button[class*="_next_"]');
+    const btn = target && target.closest && target.closest('button');
     if (!btn) return null;
     const box = btn.parentElement;
-    const counter = box && box.querySelector('[class*="_counter_"]');
+    const counter = box && box.querySelector(':scope > [class*="_counter_"]');
     if (!counter) return null;
+    const buttons = box.querySelectorAll(':scope > button');
+    if (buttons[buttons.length - 1] !== btn) return null; // only the › button
     const m = (counter.textContent || '').match(/(\d+)\s*\/\s*(\d+)/);
     return { btn, atLast: m ? m[1] === m[2] : false };
   }
@@ -748,6 +832,15 @@ export function setup(ctx) {
   document.addEventListener('click', onClick, true);
 
   const unsub = ctx.onBackendMessage((payload) => {
+    if (payload && payload.type === 'drawn') {
+      drawing = false;
+      if (payload.error) {
+        drawSheet(`<p class="pr-confirm-msg" style="text-align:center">${esc(payload.error)}</p>`);
+      } else if (payload.url) {
+        drawSheet(`<img class="pr-draw-img" src="${esc(payload.url)}" alt="삽화"><p class="pr-note">길게 누르면 사진에 저장할 수 있어요.</p>`);
+      }
+      return;
+    }
     if (!payload || payload.type !== 'receipts') return;
     if (payload.replace) {
       for (const w of chips.values()) { if (w && w.isConnected) ctx.dom.uninject(w); }
@@ -782,6 +875,7 @@ export function setup(ctx) {
     closeSheet();
     closeConfirm();
     closeModels();
+    closeDraw();
     if (connUnsub) { try { connUnsub(); } catch (e) {} }
     if (chipEl) { try { ctx.dom.uninject(chipEl); } catch (e) {} }
     if (plusEl) { try { ctx.dom.uninject(plusEl); } catch (e) {} }
