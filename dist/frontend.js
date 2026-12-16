@@ -34,7 +34,7 @@ html.pr-hdr [class*="_drawerTab_"],html.pr-hdr [class*="_portraitTab_"]{visibili
 .pr-drawing{display:flex;align-items:center;justify-content:center;height:220px;border-radius:14px;background:#0F1A2B;color:#899AAF;font-size:14px}
 
 /* Dock the composer to the bottom edge so nothing shows behind or around it */
-[data-component="InputArea"]{left:0 !important;right:0 !important;bottom:0 !important;border-radius:20px 20px 0 0 !important;padding-bottom:calc(10px + env(safe-area-inset-bottom)) !important}
+[data-component="InputArea"]{left:0 !important;right:0 !important;bottom:calc(var(--app-keyboard-inset-bottom, 0px) / var(--lumiverse-ui-scale, 1)) !important;border-radius:20px 20px 0 0 !important;padding-bottom:calc(8px + max(0px, env(safe-area-inset-bottom, 0px) - var(--app-keyboard-inset-bottom, 0px)) / var(--lumiverse-ui-scale, 1)) !important}
 [data-component="ScrollToBottom"]{background:#1C2D46 !important;border:0 !important;color:#B9C5D6 !important;box-shadow:none !important}
 /* Entry splash */
 .pr-splash{position:fixed;inset:0;z-index:2147483600;background:#0A101B;overflow:hidden;transition:opacity .6s ease;animation:prfadein .18s ease-out}
@@ -66,7 +66,7 @@ html.pr-hdr [class*="_drawerTab_"],html.pr-hdr [class*="_portraitTab_"]{visibili
 .pr-m .ck{flex:none;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#8FA8EA}
 
 /* Composer: calm, flat; text line on top, small tools + model chip underneath */
-[data-component="InputArea"]{background:#111D2D !important;border:0 !important;box-shadow:none !important;gap:4px !important;padding:8px 10px calc(6px + env(safe-area-inset-bottom)) 14px !important}
+[data-component="InputArea"]{background:#111D2D !important;border:0 !important;box-shadow:none !important;gap:4px !important;padding-top:8px !important;padding-left:14px !important;padding-right:10px !important}
 [data-component="InputArea"] [class*="_attachBtn_"]{display:none !important}
 [data-component="InputArea"] [class*="_inputRow_"]{align-items:center !important;gap:6px !important}
 [data-component="InputArea"] [class*="_inputWrapper_"]{background:transparent !important;box-shadow:none !important;min-height:44px !important;border-radius:0 !important}
